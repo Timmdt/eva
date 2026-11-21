@@ -177,27 +177,6 @@ class Companion(QObject):
         self.compact.view.input.setFocus()
         self.render()
 
-    def react_to_activity(self, activity, user_active):
-        if not user_active:
-            return 
-        
-        if activity == "coding":
-            if self.state.current == "sleeping":
-                self.state.set("standing")
-            else:
-                self.state.set("typing")
-
-        elif activity == "gaming":
-            self.state.set("idle")
-
-        elif activity == "reading":
-            self.state.set("reading")
-
-        else:
-            self.state.set("standing")
-    
-    
-    
     def open_main(self, section="Dashboard"):
         self.state.activity()
         self.main_window.select(section)

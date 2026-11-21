@@ -10,6 +10,11 @@ und Desktop Q8 als Live-Test; Details und Rückwechsel stehen in
 [QWEN_QUANTIZATION.md](QWEN_QUANTIZATION.md). Ein Besuch der Vergleichsseite
 ändert das aktive Modell nicht.
 
+Die verworfenen F5- und CosyVoice-Installationen wurden inzwischen entfernt.
+Die Vergleichsseite verwendet weiterhin dieselben gespeicherten WAV-Dateien;
+deren Wiedergabe erfordert keine dieser Engines oder Modellumgebungen.
+Details: [PROJECT_CLEANUP.md](PROJECT_CLEANUP.md).
+
 Sechs identische Texte stehen in jeweils drei Versionen bereit: Begrüßung,
 Fehleranalyse, trockener Humor, Pip, Rechenzeichen/Temperaturen und die längere
 Antwort. Die Karten sind eindeutig mit **F5-TTS German**, **Qwen3-TTS** und

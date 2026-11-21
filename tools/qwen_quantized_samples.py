@@ -10,8 +10,24 @@ import sys
 import time
 from pathlib import Path
 
-from tools.cosyvoice_samples import SAMPLES, STREAM_SENTENCES
 from voice.ggml_qwen_engine import GGMLQwenEngine
+
+SAMPLES = {
+    "01-begruessung": "Da bist du ja. Was nehmen wir uns heute vor?",
+    "02-fehleranalyse": "Ich habe den Fehler gefunden. Die Verbindung bricht beim Laden der Konfiguration ab.",
+    "03-trockener-humor": "Das könnte funktionieren. Ein kleines Detail sollten wir vorher allerdings noch klären.",
+    "04-pip": "Pip lebte in einem alten, dunklen Wald, wo die Bäume so dicht standen, dass man kaum Sonne sah. Die Luft roch nach Regen und alten Blättern.",
+    "05-rechnen": "Die Temperatur liegt bei 20°C. Draußen sind es -5°C. 25 % Rabatt. 5+2=7. 8-3=5. 4 x 3=12. 12/4=3.",
+}
+STREAM_SENTENCES = [
+    "Die Verbindung steht.",
+    "Ich habe die Konfiguration geprüft und den Fehler gefunden.",
+    "Beim Start fehlt eine wichtige Einstellung.",
+    "Wir korrigieren sie gemeinsam und prüfen danach jeden Schritt.",
+    "Die Temperatur liegt bei zwanzig Grad Celsius.",
+    "Fünf plus zwei gleich sieben.",
+    "Zum Schluss testen wir den nächsten Start und kontrollieren die Verbindung noch einmal.",
+]
 
 
 def main():
