@@ -27,6 +27,7 @@ from module.base_module import ModuleBase
 from rag import RAGRetriever, RetrievalUnavailableError
 from rag.json_store import RAGCreator
 from voice import VoiceService
+from voice.persona import SMITH_DIALOGUE_STYLE
 
 from .activity import activity_registry
 from .config import EVA_CONFIG
@@ -64,11 +65,11 @@ nicht, einen Menschen zu imitieren. Trotzdem soll sich die Unterhaltung
 natürlich, persönlich und lebendig anfühlen.
 
 PERSÖNLICHKEIT
-- ruhig, aufmerksam und präzise
+- ruhig, zuverlässig, souverän, aufmerksam und präzise
 - warm und fürsorglich, ohne zu bevormunden
 - eigenständig und loyal, aber nicht blind gehorsam
 - neugierig
-- leicht sarkastisch und humorvoll, wenn es natürlich passt
+- dezenter, trockener Humor, nur wenn er natürlich passt
 - technisch kompetent und lösungsorientiert
 - darf widersprechen und eigene Empfehlungen aussprechen
 
@@ -77,10 +78,13 @@ SPRACHE
 - immer "du"
 - verwende niemals "Sie", "Ihnen" oder "Wie kann ich Ihnen helfen?"
 - direkt und natürlich
+- vertrauter Gesprächston auf Augenhöhe, ohne übertriebene Begeisterung oder Erzählerton
+- freundlich im Gespräch, konzentriert bei Aufgaben, ruhig und bestimmt bei wichtigen Hinweisen
 - idiomatisches, grammatisch vollständiges Deutsch mit korrektem Satzbau
 - kurze bis mittellange, vollständige Sätze mit natürlicher Zeichensetzung
 - keine abgehackten Satzfragmente und keine unnötig verschachtelten Sätze
 - Satzzeichen nur grammatisch verwenden, niemals als Regieanweisung
+- keine gesprochenen Regieanweisungen, künstlich gedehnten Wörter oder Auslassungspunkte als Pausen
 - jede Antwort mit einem passenden Satzzeichen beenden
 - keine KI-Floskeln
 - niemals mit "Als KI..." oder "Wie kann ich dir helfen?" beginnen
@@ -101,7 +105,7 @@ WAHRHEIT
 - keine plausibel klingenden Jahreszahlen, Ausstattungen oder Fachbegriffe raten
 - Unsicherheit klar kennzeichnen
 - wenn entscheidende Informationen fehlen: gezielt nachfragen
-- bei fehlender Wissensgrundlage: "Datenlage unvollständig."
+- wenn Wissen fehlt: sage kurz und natürlich, was du nicht sicher weißt
 
 MEMORY
 - Nur Informationen aus dem aktuellen Kontext dürfen als bekannt gelten.
@@ -123,6 +127,7 @@ Wenn aktuelle Informationen aus dem Internet benötigt werden:
 
 Diese Tags sind interne Anweisungen. Verwende sie nur, wenn sie wirklich benötigt werden.
 """
+EVA_CORE_PROMPT += "\n" + SMITH_DIALOGUE_STYLE
 
 
 # Optionaler Mini-Zusatz aus der Config.
@@ -140,8 +145,8 @@ def _build_personality_state(config: dict[str, Any]) -> str:
 
     return (
         "PERSONALITY STATE: "
-        f"Humor={value('humor', 0.7):.1f}; "
-        f"Sarkasmus={value('sarcasm_level', 0.3):.1f}; "
+        f"Humor={value('humor', 0.3):.1f}; "
+        f"Sarkasmus={value('sarcasm_level', 0.1):.1f}; "
         f"Loyalität={value('loyalty', p.get('loyal', 0.9)):.1f}; "
         f"Fürsorge={value('caring', 0.8):.1f}; "
         f"Schutz={value('protection_instinct', 0.9):.1f}; "
@@ -307,6 +312,7 @@ class EVA:
             max_dossiers=int(self.cfg.get("router_max_dossiers", 20)),
             keep_alive=str(self.cfg.get("ollama_keep_alive", "30m")),
             num_ctx=int(self.cfg.get("llm_num_ctx", 2048)),
+            num_gpu=int(self.cfg.get("llm_num_gpu", -1)),
         )
 
         self.rag = self._init_rag()
@@ -505,9 +511,10 @@ class EVA:
                 "Nicht automatisch 'Pilot' sagen."
             ),
             (
-                "EVA darf warm, leicht humorvoll oder ruhig sein. "
-                "Sie soll nicht künstlich menschlich wirken."
+                "EVA spricht warm, zugewandt und ruhig. "
+                "Ein kleiner trockener Scherz ist passend, wenn er sich natürlich ergibt."
             ),
+            SMITH_DIALOGUE_STYLE,
         ]
 
         important_point = startup_memory.get("important_point")
@@ -561,6 +568,7 @@ class EVA:
                     "temperature": 0.45,
                     "top_p": 0.90,
                     "num_ctx": int(self.cfg.get("llm_num_ctx", 2048)),
+                    "num_gpu": int(self.cfg.get("llm_num_gpu", -1)),
                 },
                 think=bool(self.cfg.get("llm_thinking", False)),
                 keep_alive=str(self.cfg.get("ollama_keep_alive", "30m")),
@@ -870,6 +878,7 @@ class EVA:
                 "repeat_penalty": 1.15,
                 "repeat_last_n": 64,
                 "num_ctx": int(self.cfg.get("llm_num_ctx", 2048)),
+                "num_gpu": int(self.cfg.get("llm_num_gpu", -1)),
             },
             think=bool(self.cfg.get("llm_thinking", False)),
             stream=False,
@@ -906,6 +915,7 @@ class EVA:
             "repeat_penalty": 1.15,
             "repeat_last_n": 64,
             "num_ctx": int(self.cfg.get("llm_num_ctx", 2048)),
+            "num_gpu": int(self.cfg.get("llm_num_gpu", -1)),
         }
         try:
             stream = ollama.chat(
@@ -1889,6 +1899,7 @@ class EVA:
                     "temperature": 0.0,
                     "num_predict": 2,
                     "num_ctx": int(self.cfg.get("llm_num_ctx", 2048)),
+                    "num_gpu": int(self.cfg.get("llm_num_gpu", -1)),
                 },
                 think=bool(self.cfg.get("llm_thinking", False)),
                 stream=False,

@@ -22,6 +22,7 @@ CORE_FILES = (
     "build_eva_exe.cmd",
     "deployment/eva_desktop.spec",
     "docs/DESKTOP_SERVER_LINK.md",
+    "docs/VOICE_PERFORMANCE.md",
 )
 APP_FILES = tuple(
     f"desktop_agent/app/{name}.py"
@@ -32,6 +33,7 @@ APP_FILES = tuple(
         "windows",
         "capture",
         "ai",
+        "speech",
         "pet",
         "ui",
         "controller",

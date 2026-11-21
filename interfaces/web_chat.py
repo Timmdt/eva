@@ -10,6 +10,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from voice.transport import voice_events
+
 logger = logging.getLogger(__name__)
 
 
@@ -149,9 +151,16 @@ class WebChat:
         before = self._signature(source)
         try:
             yield {"type": "start"}
-            for chunk in self.eva.receive_stream(message):
-                if chunk:
-                    yield {"type": "delta", "text": chunk}
+            text_events = (
+                {"type": "delta", "text": chunk}
+                for chunk in self.eva.receive_stream(message)
+                if chunk
+            )
+            for event in voice_events(
+                text_events, getattr(self.eva, "voice", None), timeout=self.voice_timeout
+            ):
+                if event.get("type") != "done":
+                    yield event
             audio_id = self._snapshot_audio(source, before)
             yield {
                 "type": "done",

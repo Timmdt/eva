@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import http.client
 import json
 import socket
@@ -86,6 +87,8 @@ class ChatTask(QObject):
     done = Signal(str)
     error = Signal(str)
     stopped = Signal()
+    audio = Signal(bytes, int, float)
+    audio_error = Signal(str)
 
     def __init__(self, backend, message, history, image=None, mode="chat", parent=None):
         super().__init__(parent)
@@ -154,6 +157,17 @@ class ChatTask(QObject):
                 event = json.loads(line)
                 if not isinstance(event, dict):
                     raise RuntimeError("Ungültige Streaming-Antwort.")
+                if event.get("type") == "audio":
+                    pcm = base64.b64decode(event["pcm"], validate=True)
+                    rate = int(event["sample_rate"])
+                    volume = float(event.get("volume", 1))
+                    if len(pcm) % 2 or not 8000 <= rate <= 48000 or not 0 <= volume <= 1:
+                        raise ValueError("Ungültiges Audioformat.")
+                    self.audio.emit(pcm, rate, volume)
+                    continue
+                if event.get("type") == "audio_error":
+                    self.audio_error.emit(event.get("error", "Sprachausgabe nicht verfügbar."))
+                    continue
                 if event.get("error") or event.get("type") == "error":
                     raise RuntimeError(
                         "KI-Anfrage fehlgeschlagen. Modellname, Modellinstallation und Dienst prüfen."

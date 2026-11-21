@@ -14,6 +14,40 @@ const loginError = document.querySelector("#login-error");
 
 let token = localStorage.getItem("evaWebToken") || "";
 let sending = false;
+let pcmPlayer = null;
+
+class PcmPlayer {
+  constructor() {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    this.context = new Context();
+    this.nextTime = 0;
+    this.sources = new Set();
+    this.played = false;
+  }
+  async resume() { await this.context.resume(); }
+  push(event) {
+    if (!voiceEnabled.checked) return;
+    const bytes = Uint8Array.from(atob(event.pcm), c => c.charCodeAt(0));
+    const view = new DataView(bytes.buffer);
+    const buffer = this.context.createBuffer(1, bytes.length / 2, event.sample_rate);
+    const channel = buffer.getChannelData(0);
+    for (let i = 0; i < channel.length; i++) channel[i] = view.getInt16(i * 2, true) / 32768 * (event.volume ?? 1);
+    const source = this.context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.context.destination);
+    this.sources.add(source);
+    source.onended = () => { this.sources.delete(source); source.disconnect(); };
+    this.nextTime = Math.max(this.nextTime, this.context.currentTime + 0.08);
+    source.start(this.nextTime);
+    this.nextTime += buffer.duration;
+    this.played = true;
+  }
+  stop() {
+    for (const source of this.sources) { try { source.stop(); } catch (_) {} }
+    this.sources.clear();
+    this.context.close();
+  }
+}
 
 function authHeaders(extra) {
   return Object.assign({}, extra || {}, { Authorization: "Bearer " + token });
@@ -108,7 +142,7 @@ async function loadHistory() {
   });
 }
 
-async function attachAudio(message, url) {
+async function attachAudio(message, url, autoplay = true) {
   if (!url) return;
   try {
     const response = await api(url);
@@ -123,7 +157,7 @@ async function attachAudio(message, url) {
       URL.revokeObjectURL(objectUrl);
     }, { once: true });
     message.item.appendChild(audio);
-    if (voiceEnabled.checked) {
+    if (voiceEnabled.checked && autoplay) {
       audio.play().catch(function () {
         setNotice("EVAs Stimme ist bereit. Klicke im Beitrag auf Play.");
       });
@@ -134,6 +168,11 @@ async function attachAudio(message, url) {
 }
 
 async function sendMessage(text) {
+  if (pcmPlayer) pcmPlayer.stop();
+  try {
+    pcmPlayer = new PcmPlayer();
+    await pcmPlayer.resume();
+  } catch (_) { pcmPlayer = null; }
   lockComposer(true);
   setNotice("");
   addMessage("user", text);
@@ -167,6 +206,10 @@ async function sendMessage(text) {
           chat.scrollTop = chat.scrollHeight;
         } else if (event.type === "done") {
           audioUrl = event.audio_url;
+        } else if (event.type === "audio" && pcmPlayer) {
+          pcmPlayer.push(event);
+        } else if (event.type === "audio_error") {
+          setNotice(event.error || "Sprachausgabe nicht verfügbar.");
         } else if (event.type === "error") {
           throw new Error(event.error || "Unbekannter EVA-Fehler");
         }
@@ -177,7 +220,7 @@ async function sendMessage(text) {
     if (!assistant.bubble.textContent.trim()) {
       assistant.bubble.textContent = "Ich konnte gerade keine Antwort erzeugen.";
     }
-    await attachAudio(assistant, audioUrl);
+    await attachAudio(assistant, audioUrl, !(pcmPlayer && pcmPlayer.played));
   } catch (error) {
     if (!assistant.bubble.textContent.trim()) {
       assistant.bubble.textContent = "Die Verbindung zu EVA ist gerade fehlgeschlagen.";

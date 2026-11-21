@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>EVA · Stimmen vergleichen</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/comparison.css">
+  <script src="/comparison.js" defer></script>
+</head>
+<body class="comparison-page">
+  <div class="glow" aria-hidden="true"></div>
+  <div class="page">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="EVA Stimmstudio"><span class="brand-mark">e.</span><span>EVA<span class="brand-sub">Dein Assistent</span></span></a>
+      <nav class="comparison-nav" aria-label="Stimmstudio"><a href="/">Stimmstudio</a><a href="/vergleich" aria-current="page">Vergleich</a><a href="/quantisierung">Quantisierung</a></nav>
+      <button id="connection" class="quiet-button">Verbinden</button>
+    </header>
+    <main>
+      <section class="intro compare-intro">
+        <p id="comparison-eyebrow" class="eyebrow">DEINE SMITH-STIMME IM VERGLEICH</p>
+        <h1 id="comparison-heading">Ein Text.<br><span>Drei Stimmen.</span></h1>
+        <p id="comparison-lead" class="lead">F5-TTS German, deine bisherige Stimme mit Qwen und CosyVoice 3.<br class="desktop-break"> Hör dir denselben Text an und entscheide nach deinem Eindruck.</p>
+      </section>
+      <div id="notice" class="notice" role="alert" hidden></div>
+      <div id="loading" class="comparison-loading" role="status">Vergleichsproben werden geladen …</div>
+      <button id="retry" class="secondary" hidden>Erneut laden</button>
+      <section id="comparison" aria-label="Stimmenvergleich" hidden>
+        <section id="quantization-summary" class="quantization-summary" aria-labelledby="quantization-summary-title" hidden>
+          <h2 id="quantization-summary-title">Wie lange dauerte die Erzeugung?</h2>
+          <p>Gemessene Zeiten der vorbereiteten Hörproben. Die Zeit zum Laden oder Abspielen gehört nicht dazu.</p>
+          <table><caption class="visually-hidden">Erzeugungszeiten für kurze und lange Antworten</caption><thead><tr><th scope="col">Test</th><th scope="col">Ohne Quantisierung <span>FP16 · bisherige Ausgabe</span></th><th scope="col">Mit Quantisierung <span>Q8</span></th></tr></thead><tbody id="generation-summary"></tbody></table>
+        </section>
+        <label id="advanced-quantization-label" class="advanced-quantization" hidden><input id="advanced-quantization" type="checkbox"> Erweiterter Vergleich: BF16, Q4 und weitere Texte</label>
+        <section class="text-panel" aria-labelledby="text-title">
+          <div class="panel-heading"><h2 id="text-title">Was möchtest du vergleichen?</h2><span>Vorbereitete Aufnahmen</span></div>
+          <div id="sample-options" class="sample-options" role="group" aria-label="Vergleichstext auswählen"></div>
+          <p id="sample-text" class="comparison-text"></p>
+        </section>
+        <div class="comparison-toolbar">
+          <div class="sequence-controls"><button id="play-all" class="primary" disabled>Alle nacheinander</button><button id="stop" class="secondary" disabled>Stopp</button></div>
+          <div class="level-controls"><label class="match-level"><input id="match-level" type="checkbox" checked> Pegel angleichen</label><label class="compare-volume" for="volume">Lautstärke <input id="volume" type="range" min="0" max="100" value="85"><output id="volume-value">85 %</output></label></div>
+        </div>
+        <p id="playback-status" class="playback-status" role="status" aria-live="polite">Wähle eine Stimme oder höre alle nacheinander.</p>
+        <div id="model-cards" class="model-cards"></div>
+        <div class="comparison-notes"><p>„Pegel angleichen“ nähert die Wiedergabelautstärke an. Die WAV-Downloads bleiben unverändert.</p><p id="reference-note"></p><p>Die Auswahl hier schaltet EVAs aktive Stimme nicht um. Eigene Texte und Gespräche testest du im Stimmstudio.</p></div>
+      </section>
+    </main>
+    <footer class="footer"><span>EVA · Vertraut im Gespräch.</span><a href="/">Zurück zum Stimmstudio</a></footer>
+  </div>
+  <dialog id="login-dialog" aria-labelledby="login-title">
+    <form id="login-form" class="login-card">
+      <span class="brand-mark">e.</span><p class="eyebrow">DEINE VERBINDUNG ZU EVA</p><h2 id="login-title">Mit EVA verbinden.</h2>
+      <p>Verwende denselben Web-Zugangscode wie im Stimmstudio.</p>
+      <label for="token-input">Web-Zugangscode</label><input id="token-input" type="password" autocomplete="current-password" required>
+      <p id="login-error" class="notice" role="alert" hidden></p>
+      <button id="login-submit" class="primary" type="submit">Verbinden</button>
+      <button id="logout" class="quiet-button" type="button" hidden>Gespeicherten Zugang entfernen</button>
+      <button id="close-login" class="quiet-button" type="button">Schließen</button>
+    </form>
+  </dialog>
+</body>
+</html>

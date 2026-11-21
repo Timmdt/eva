@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import os
 from collections.abc import Iterable
 from typing import Any
 
@@ -33,13 +34,18 @@ class OllamaEmbeddingClient:
             raise RuntimeError("Das Python-Paket 'ollama' ist nicht installiert.")
 
         embed = getattr(ollama, "embed", None)
+        placement = (
+            {"options": {"num_gpu": int(os.environ["EVA_LLM_NUM_GPU"])}}
+            if "EVA_LLM_NUM_GPU" in os.environ
+            else {}
+        )
         if callable(embed):
-            response: Any = embed(model=self.model, input=clean)
+            response: Any = embed(model=self.model, input=clean, **placement)
             vectors = list(response.get("embeddings") or [])
         else:
             vectors = []
             for text in clean:
-                response = ollama.embeddings(model=self.model, prompt=text)
+                response = ollama.embeddings(model=self.model, prompt=text, **placement)
                 vectors.append(response.get("embedding") or [])
 
         if len(vectors) != len(clean):

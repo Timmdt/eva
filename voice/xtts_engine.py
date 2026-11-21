@@ -22,19 +22,21 @@ class XTTSEngine:
         cache_speaker: bool,
         low_vram_mode: bool,
         stream_chunk_size: int,
-        streaming: bool = True,
-        temperature: float = 0.75,
+        streaming: bool = False,
+        temperature: float = 0.62,
         repetition_penalty: float = 5.0,
-        top_k: int = 50,
-        top_p: float = 0.85,
-        speed: float = 0.98,
+        top_k: int = 40,
+        top_p: float = 0.78,
+        speed: float = 1.0,
         seed: int = 42,
         trim_trailing_artifacts: bool = False,
         gpt_cond_len: int = 12,
         gpt_cond_chunk_len: int = 4,
+        speaker: str = "",
     ) -> None:
         self.model_name = model_name
         self.references = references
+        self.speaker = speaker
         self.language = language
         self.device_name = device
         self.cache_dir = cache_dir
@@ -142,16 +144,7 @@ class XTTSEngine:
         self.idle_vram_mb = used
 
         conditioning_started = time.perf_counter()
-        cache_hit = self._load_conditioning_cache(torch, device)
-        if not cache_hit:
-            with torch.inference_mode():
-                self.gpt_cond_latent, self.speaker_embedding = self.model.get_conditioning_latents(
-                    audio_path=[str(path) for path in self.references],
-                    max_ref_length=30,
-                    gpt_cond_len=self.gpt_cond_len,
-                    gpt_cond_chunk_len=self.gpt_cond_chunk_len,
-                )
-            self._save_conditioning_cache(torch)
+        cache_hit = self._load_conditioning(device)
         self.conditioning_ms = (time.perf_counter() - conditioning_started) * 1000.0
         used, total = self._memory()
         self.idle_vram_mb = used
@@ -162,11 +155,36 @@ class XTTSEngine:
             "load_ms": self.load_ms,
             "conditioning_ms": self.conditioning_ms,
             "conditioning_cache_hit": cache_hit,
+            "speaker": self.speaker or None,
+            "speaker_source": "builtin" if self.speaker else "reference",
             "idle_vram_mb": used,
             "total_vram_mb": total,
             "torch": torch.__version__,
             "cuda_runtime": torch.version.cuda,
         }
+
+    def _load_conditioning(self, device: str) -> bool:
+        """Select actual XTTS speaker latents; never disguise a reference by pitch shifting."""
+        if self.speaker:
+            manager = getattr(self.model, "speaker_manager", None)
+            speakers = getattr(manager, "speakers", {}) or {}
+            if self.speaker not in speakers:
+                raise ValueError(f"Unbekannte XTTS-Stimme: {self.speaker}")
+            preset = speakers[self.speaker]
+            self.gpt_cond_latent = preset["gpt_cond_latent"].to(device)
+            self.speaker_embedding = preset["speaker_embedding"].to(device)
+            return False  # Built-in latents do not use the reference-conditioning cache.
+        cache_hit = self._load_conditioning_cache(self.torch, device)
+        if not cache_hit:
+            with self.torch.inference_mode():
+                self.gpt_cond_latent, self.speaker_embedding = self.model.get_conditioning_latents(
+                    audio_path=[str(path) for path in self.references],
+                    max_ref_length=30,
+                    gpt_cond_len=self.gpt_cond_len,
+                    gpt_cond_chunk_len=self.gpt_cond_chunk_len,
+                )
+            self._save_conditioning_cache(self.torch)
+        return cache_hit
 
     def warmup(self) -> float:
         """Erzeugt einen kurzen Testsatz, damit die erste echte Antwort schneller ist."""
@@ -290,6 +308,8 @@ class XTTSEngine:
             "loaded": self.model is not None,
             "seed": self.seed,
             "model": self.model_name,
+            "speaker": self.speaker or None,
+            "speaker_source": "builtin" if self.speaker else "reference",
             "device": self.device_name,
             "sample_rate": self.sample_rate,
             "used_vram_mb": used,

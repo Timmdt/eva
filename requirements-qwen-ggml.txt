@@ -1,0 +1,7 @@
+# Install the CUDA 12.4 native wheel pinned in docs/QWEN_QUANTIZATION.md first.
+qwentts-cpp-python==0.5.0+cu124
+numpy==1.26.4
+soundfile==0.12.1
+huggingface-hub==0.36.2
+scipy==1.17.1
+noisereduce==3.0.3

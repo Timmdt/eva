@@ -175,7 +175,13 @@ HTTP-Streaming läuft in einem separaten Thread, mit Verbindungszeitlimit,
 Abbruchfunktion und sauberem Socket-Shutdown. Ein Fehler blockiert die Oberfläche
 nicht. Zustände wechseln Thinking → Talking → Listening.
 
-EVAs zentraler Langzeitspeicher, Stimme und sonstige EVA-Module sind hier noch
+Die EVA-Bridge erzeugt die konfigurierte Stimme auf dem Server und überträgt
+PCM-Audio während der Antwort. Im Desktop lässt sich „Stimme abspielen“ unter
+Einstellungen ausschalten. Dafür das aktualisierte Windows-Paket verwenden;
+der direkte Ollama-Modus liefert weiterhin nur Text. Details und Messwerte:
+[Sprachperformance](VOICE_PERFORMANCE.md).
+
+EVAs zentraler Langzeitspeicher und sonstige EVA-Module sind hier noch
 nicht angebunden; der Desktop besitzt eigene lokale Gespräche. Computersteuerung
 über Maus oder Tastatur ist nicht implementiert.
 

@@ -27,6 +27,7 @@ DEFAULTS = {
     "url": "http://192.168.2.15:8766",
     "model": "qwen3-vl:4b-instruct",
     "remember_token": False,
+    "voice_enabled": True,
     "observe_interval": 60,
     "include_eva_in_screenshots": True,
     "taskbar_offset": 0,
@@ -91,6 +92,7 @@ class Preferences:
             "auto_tired",
             "autostart",
             "remember_token",
+            "voice_enabled",
             "include_eva_in_screenshots",
         ):
             if not isinstance(self.values[key], bool):

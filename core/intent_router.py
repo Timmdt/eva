@@ -155,12 +155,14 @@ class IntentRouter:
         max_dossiers: int = 20,
         keep_alive: str = "30m",
         num_ctx: int = 2048,
+        num_gpu: int = -1,
     ) -> None:
         self.model = model
         self.history_messages = history_messages
         self.max_dossiers = max_dossiers
         self.keep_alive = keep_alive
         self.num_ctx = max(512, int(num_ctx))
+        self.num_gpu = num_gpu
 
     def route(
         self,
@@ -210,6 +212,7 @@ class IntentRouter:
                         "top_p": 0.75,
                         "num_predict": 220,
                         "num_ctx": self.num_ctx,
+                        "num_gpu": self.num_gpu,
                     },
                     think=False,
                     stream=False,
@@ -225,6 +228,7 @@ class IntentRouter:
                         "top_p": 0.75,
                         "num_predict": 220,
                         "num_ctx": self.num_ctx,
+                        "num_gpu": self.num_gpu,
                     },
                     think=False,
                     stream=False,

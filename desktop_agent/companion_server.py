@@ -27,7 +27,22 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def model_options(*, image: bool = False) -> dict:
+    """Limit GPU layers separately for chat and vision, preserving the legacy setting."""
+    options = {"num_ctx": int(os.getenv("EVA_COMPANION_NUM_CTX", "8192"))}
+    key = "EVA_COMPANION_VISION_NUM_GPU" if image else "EVA_COMPANION_CHAT_NUM_GPU"
+    layers = os.getenv(key, os.getenv("EVA_COMPANION_NUM_GPU", "")).strip()
+    if layers:
+        options["num_gpu"] = int(layers)
+    return options
+
+
 def ollama_events(url: str, model: str, payload: dict):
+    options = {
+        **model_options(image=payload["image"] is not None),
+        "num_predict": 160 if payload["mode"] == "observe" else 1024,
+        "temperature": 0.15 if payload["image"] else 0.3,
+    }
     request = urllib.request.Request(
         url + "/api/chat",
         data=json.dumps(
@@ -35,12 +50,10 @@ def ollama_events(url: str, model: str, payload: dict):
                 "model": model,
                 "messages": model_messages(payload),
                 "stream": True,
-                "keep_alive": "30s" if payload["image"] else "5m",
-                "options": {
-                    "num_ctx": 8192,
-                    "num_predict": 160 if payload["mode"] == "observe" else 1024,
-                    "temperature": 0.15 if payload["image"] else 0.3,
-                },
+                "keep_alive": "30s"
+                if payload["image"]
+                else os.getenv("EVA_COMPANION_KEEP_ALIVE", "5m"),
+                "options": options,
             }
         ).encode("utf-8"),
         headers={"Content-Type": "application/json"},
@@ -65,6 +78,30 @@ def ollama_events(url: str, model: str, payload: dict):
     raise RuntimeError("Ollama hat die Antwort vorzeitig beendet.")
 
 
+def warm_chat_model(url: str, model: str):
+    """Load the text model once without generating a response or saving a conversation."""
+    options = model_options()
+    request = urllib.request.Request(
+        validate_url(url) + "/api/generate",
+        data=json.dumps(
+            {
+                "model": model,
+                "prompt": "",
+                "stream": False,
+                "options": options,
+                "keep_alive": os.getenv("EVA_COMPANION_KEEP_ALIVE", "5m"),
+            }
+        ).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    with opener.open(request, timeout=180) as response:
+        result = json.loads(response.read(262144))
+    if result.get("error") or not result.get("done"):
+        raise RuntimeError("Textmodell konnte nicht vorgeladen werden.")
+
+
 def handler_factory(
     token: str,
     ollama_url: str,
@@ -72,6 +109,8 @@ def handler_factory(
     event_source=ollama_events,
     *,
     chat_model: str | None = None,
+    voice=None,
+    web_token: str | None = None,
 ):
     if len(token) < 32 or token.startswith("CHANGE_ME") or not token.isascii():
         raise ValueError(
@@ -79,7 +118,12 @@ def handler_factory(
         )
     ollama_url = validate_url(ollama_url)
     chat_model = chat_model or model
-    busy = threading.BoundedSemaphore(1)
+    busy = threading.Lock()
+    playground = None
+    if web_token:
+        from interfaces.voice_playground import VoicePlayground
+
+        playground = VoicePlayground(voice, busy, web_token, event_source, ollama_url, chat_model)
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -106,6 +150,8 @@ def handler_factory(
             return True
 
         def do_GET(self):
+            if playground is not None and playground.get(self):
+                return
             if not self.authorized():
                 return
             if self.path != "/desktop/status":
@@ -120,10 +166,15 @@ def handler_factory(
                     "vision_model": model,
                     "chat_model": chat_model,
                     "protocol": 1,
+                    "audio_streaming": bool(voice is not None and voice.ready),
+                    "chat_gpu_layers": model_options().get("num_gpu", -1),
+                    "vision_gpu_layers": model_options(image=True).get("num_gpu", -1),
                 },
             )
 
         def do_POST(self):
+            if playground is not None and playground.post(self):
+                return
             if not self.authorized():
                 return
             if self.path != "/desktop/chat":
@@ -147,6 +198,7 @@ def handler_factory(
             if not busy.acquire(blocking=False):
                 self.reply(409, {"error": "EVA antwortet gerade. Gleich erneut versuchen."})
                 return
+            events = None
             try:
                 self.send_response(200)
                 self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
@@ -156,7 +208,12 @@ def handler_factory(
                 self.close_connection = True
                 try:
                     selected_model = model if payload["image"] is not None else chat_model
-                    for event in event_source(ollama_url, selected_model, payload):
+                    events = event_source(ollama_url, selected_model, payload)
+                    if voice is not None and payload["mode"] == "chat":
+                        from voice.transport import voice_events
+
+                        events = voice_events(events, voice, synthesize=True)
+                    for event in events:
                         self.write_event(event)
                 except urllib.error.HTTPError as exc:
                     self.write_event(
@@ -179,6 +236,9 @@ def handler_factory(
             except (BrokenPipeError, ConnectionResetError, TimeoutError):
                 pass
             finally:
+                close = getattr(events, "close", None)
+                if callable(close):
+                    close()
                 busy.release()
 
         def write_event(self, event):
@@ -206,11 +266,26 @@ def main():
     port = int(os.getenv("EVA_COMPANION_PORT", "8766"))
     model = os.getenv("EVA_COMPANION_MODEL", DEFAULT_MODEL)
     chat_model = os.getenv("EVA_COMPANION_CHAT_MODEL", os.getenv("EVA_MODEL", model))
+    from voice import VoiceService
+
+    voice = VoiceService()
+    if voice.enabled:
+        voice.start(wait=True)
+    ollama_url = os.getenv("EVA_COMPANION_OLLAMA_URL", "http://127.0.0.1:11434")
+    if os.getenv("EVA_COMPANION_WARMUP", "false").lower() in {"true", "1", "yes"}:
+        try:
+            warm_chat_model(ollama_url, chat_model)
+        except (OSError, ValueError, RuntimeError):
+            print("Textmodell noch nicht bereit; erneuter Versuch bei der nächsten Nachricht.")
     handler = handler_factory(
         token,
-        os.getenv("EVA_COMPANION_OLLAMA_URL", "http://127.0.0.1:11434"),
+        ollama_url,
         model,
         chat_model=chat_model,
+        voice=voice,
+        web_token=os.getenv("EVA_WEB_TOKEN", "").strip()
+        if os.getenv("EVA_WEB_ENABLED", "false").lower() in {"true", "1", "yes"}
+        else None,
     )
     with ThreadingHTTPServer((host, port), handler) as server:
         print(
@@ -221,6 +296,8 @@ def main():
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            voice.shutdown()
 
 
 if __name__ == "__main__":

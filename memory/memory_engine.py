@@ -744,6 +744,7 @@ def reflect(
             options={
                 "temperature": 0.15,
                 "top_p": 0.85,
+                "num_gpu": int(os.getenv("EVA_LLM_NUM_GPU", "-1")),
             },
             stream=False,
             keep_alive=os.getenv("EVA_OLLAMA_KEEP_ALIVE", "30m"),
@@ -823,6 +824,7 @@ def project_entry(
             options={
                 "temperature": 0.10,
                 "top_p": 0.80,
+                "num_gpu": int(os.getenv("EVA_LLM_NUM_GPU", "-1")),
             },
             stream=False,
             keep_alive=os.getenv("EVA_OLLAMA_KEEP_ALIVE", "30m"),

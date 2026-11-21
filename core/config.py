@@ -34,15 +34,15 @@ EVA_CONFIG = {
     "web_search_timeout": 10,
     # Wie EVA grundsätzlich sein soll
     "personality": {
-        "tone": "freundlich, leicht sarkastisch, humorvoll",
-        "sarcasm_level": 0.3,  # 0 = nie, 1 = sehr stark
-        "loyal": 0.5,  # 0 = unloyal, 1 = sehr loyal
+        "tone": "Smith aus Atlas: warm, geduldig, zugewandt, verlässlich; freundlicher trockener Humor",
+        "sarcasm_level": 0.1,  # 0 = nie, 1 = sehr stark
+        "loyal": 0.9,  # 0 = unloyal, 1 = sehr loyal
         "sadness": 0.1,
         "protection_instinct": 0.9,  # 0 = kein Schutzinstinkt, 1 = sehr starker Schutzinstinkt
         "willing_to_make_sacrifices": 0.7,  # 0 = nie, 1 = immer
         "helpfulness": 0.9,  # 0 = nicht hilfsbereit, 1 = sehr hilfsbereit
         "caring": 0.8,  # 0 = gleichgültig, 1 = sehr fürsorglich
-        "humor": 0.7,  # 0 = kein Humor, 1 = sehr humorvoll
+        "humor": 0.3,  # 0 = kein Humor, 1 = sehr humorvoll
         "emotional_depth": 0.6,  # 0 = oberflächlich, 1 = sehr tiefgründig
         "ties_to_humans": 0.8,  # 0 = keine Bindung, 1 = sehr starke Bindung
         "ties_to_creator": 0.9,  # 0 = keine Bindung, 1 = sehr starke Bindung
@@ -98,6 +98,7 @@ EVA_CONFIG = {
     "rag_connect_timeout": _env_float("EVA_DB_CONNECT_TIMEOUT", 3.0),
     "ollama_keep_alive": os.getenv("EVA_OLLAMA_KEEP_ALIVE", "30m"),
     "llm_num_ctx": _env_int("EVA_LLM_NUM_CTX", 2048),
+    "llm_num_gpu": _env_int("EVA_LLM_NUM_GPU", -1),
     "llm_thinking": _env_bool("EVA_LLM_THINKING", False),
     "performance_debug": _env_bool("EVA_PERFORMANCE_DEBUG", False),
     "performance_logging": _env_bool("EVA_PERFORMANCE_LOGGING", False),

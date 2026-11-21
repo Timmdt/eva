@@ -1,6 +1,16 @@
 venv/
 .venv/
 .venv-xtts/
+.venv-qwen-tts/
+.venv-qwen-fast/
+.venv-qwen-ggml/
+.venv-cosyvoice/
+.venv-f5-tts/
+vendor/cosyvoice/
+vendor/f5-tts/
+data/models/cosyvoice3/
+data/models/qwen-gguf/
+data/models/f5-tts-german/
 .venv-nova/
 .venv-eva-desktop/
 dist/
