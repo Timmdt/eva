@@ -1,0 +1,19 @@
+[Unit]
+Description=Private EVA and coding agent website
+After=coding-agent-ollama.service coding-agent-docker.service network-online.target
+Wants=coding-agent-ollama.service coding-agent-docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/opt/eva-main/coding-agent
+EnvironmentFile=%h/opt/eva/coding-agent/state/dashboard-listener.env
+ExecStartPre=/bin/sh ./scripts/require-main
+ExecStart=/usr/bin/python3 -m dashboard --state %h/opt/eva/coding-agent/state --env-file %h/opt/eva/.env
+Restart=on-failure
+RestartSec=4
+MemoryMax=512M
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

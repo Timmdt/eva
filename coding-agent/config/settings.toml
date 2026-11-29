@@ -1,0 +1,36 @@
+[model]
+name = "qwen3.6:35b-a3b"
+digest = "a7eb95c53bcf96b4bdd008d0fab4a5dac88047d9c1a7a9ab88ed453423fbd87c"
+port = 11435
+context_tokens = 24576
+output_tokens = 2304
+timeout_seconds = 420
+max_calls = 36
+
+[worker]
+image = "coding-agent-worker:1.64.1"
+docker_socket = "/run/user/1000/coding-agent-docker.sock"
+cpus = 4
+memory_mib = 4096
+workspace_mib = 768
+pids = 128
+max_iterations = 24
+attempt_seconds = 2400
+test_seconds = 180
+attempts = 2
+jobs_per_run = 4
+min_free_gib = 8
+
+[schedule]
+timezone = "UTC"
+start = "22:00"
+end = "06:00"
+
+[night_gpu]
+ollama_ports = [11434]
+voice_socket = "/run/user/1000/eva-gpu-pause.sock"
+companion_unit = "eva-companion.service"
+
+# [repositories."owner/project"]
+# base = "main"
+# checks = [["python", "-m", "unittest", "discover"], ["ruff", "check", "."]]

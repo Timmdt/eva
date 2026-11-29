@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Deine private Steuerung für EVA und den lokalen Coding-Agenten.">
+  <title>EVA · Zentrale</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+  <script defer src="/repositories.js"></script>
+  <script defer src="/voice.js"></script>
+  <script defer src="/ideas.js"></script>
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+  <main class="login-shell" id="login-view" hidden>
+    <section class="panel login-panel">
+      <div class="brand"><span class="logo" aria-hidden="true">e.</span><span>EVA <small>Zentrale</small></span></div>
+      <h1>Mit EVA verbinden</h1>
+      <p>Gib den Zugangscode für deine private Zentrale ein.</p>
+      <form id="login-form" class="form">
+        <label for="access-code">Dashboard-Zugangscode</label>
+        <input id="access-code" type="password" required autocomplete="current-password">
+        <p id="login-error" class="notice error" role="alert" hidden></p>
+        <button class="button primary" type="submit">Anmelden</button>
+      </form>
+    </section>
+  </main>
+
+  <div class="page" id="app-view" hidden>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="EVA Zentrale">
+        <span class="logo" aria-hidden="true">e.</span><span>EVA <small>Zentrale</small></span>
+      </a>
+      <nav class="tabs" aria-label="Bereiche">
+        <button type="button" data-tab="work" class="tab active" aria-current="page">Aufträge</button>
+        <button type="button" data-tab="repos" class="tab">Repositories</button>
+        <button type="button" data-tab="ideas" class="tab">Ideen</button>
+        <button type="button" data-tab="chat" class="tab">EVA-Chat</button>
+        <button type="button" data-tab="settings" class="tab">Einstellungen</button>
+      </nav>
+      <div class="top-actions">
+        <span class="connection"><i aria-hidden="true"></i><span id="connection-state">Verbunden</span></span>
+        <button id="logout-button" type="button" class="button quiet">Abmelden</button>
+      </div>
+    </header>
+    <main>
+      <p id="notice" role="status" class="notice global-notice" hidden></p>
+
+      <section id="tab-work">
+        <header class="intro">
+          <div>
+            <h1>Coding-Agent</h1>
+            <p>Schreib einen Auftrag, verfolge den Lauf und prüfe das Ergebnis.</p>
+          </div>
+          <div class="intro-status"><span class="badge neutral" id="agent-state">Bereit</span><span id="night-state"></span></div>
+        </header>
+
+        <div class="layout">
+          <div class="stack">
+            <section class="panel composer" aria-labelledby="compose-title">
+              <h2 id="compose-title">Neuer Auftrag</h2>
+              <div class="segmented" aria-label="Auftragstyp">
+                <button class="active" type="button" data-task-mode="text" aria-pressed="true">Auftrag schreiben</button>
+                <button type="button" data-task-mode="issue" aria-pressed="false">GitHub-Issue</button>
+              </div>
+              <form id="job-form" class="form">
+                <div class="field-pair">
+                  <label for="project-select">Projekt<select id="project-select" required></select></label>
+                  <label for="effort-select">Umfang<select id="effort-select">
+                    <option value="small">Klein</option><option value="medium" selected>Mittel</option><option value="large">Groß</option>
+                  </select></label>
+                </div>
+                <label for="job-base" id="job-base-field">Basisbranch<input id="job-base" maxlength="150" placeholder="Standard des Projekts"></label>
+                <div id="follow-up" class="notice" hidden><span id="follow-up-label"></span><button id="clear-parent" type="button" class="button quiet">Entfernen</button></div>
+                <div class="form" id="text-fields">
+                  <label for="job-title">Titel <span class="optional">optional</span><input id="job-title" maxlength="120" placeholder="Kurzer Name für den Auftrag"></label>
+                  <label for="instructions">Was soll der Agent machen?<textarea id="instructions" rows="5" maxlength="24000" placeholder="Beschreibe das gewünschte Ergebnis und wie es geprüft werden soll."></textarea></label>
+                </div>
+                <label for="issue-number" id="issue-fields" hidden>Issue-Nummer<input id="issue-number" type="number" min="1" max="2147483647" placeholder="42"></label>
+                <div class="estimate-row">
+                  <div><strong id="compose-estimate">15–45 Min.</strong><span id="compose-estimate-note">Richtwert nach Umfang</span></div>
+                  <label class="checkbox"><input type="checkbox" id="run-now"> Sofort starten</label>
+                </div>
+                <button class="button primary" id="create-job" type="submit">Auftrag freigeben</button>
+              </form>
+            </section>
+            <section class="panel system-panel" aria-labelledby="system-title">
+              <header class="panel-top"><h2 id="system-title">Modelle</h2><span class="muted" id="coding-model"></span></header>
+              <ul id="model-list" class="model-list"></ul>
+            </section>
+          </div>
+          <div class="stack">
+            <section class="panel queue-panel" aria-labelledby="queue-title">
+              <header class="panel-top"><div><h2 id="queue-title">Aufträge</h2><p class="muted" id="queue-count"></p></div>
+                <button id="start-queue" type="button" class="button secondary">Warteschlange starten</button></header>
+              <div id="queue-list" class="queue-list"></div>
+            </section>
+            <section id="job-detail" class="panel detail-panel" aria-labelledby="detail-title" hidden>
+              <header class="panel-top"><div><h2 id="detail-title"></h2><p id="detail-meta" class="muted"></p></div><span id="detail-state" class="badge neutral"></span></header>
+              <p id="detail-instructions" class="task-description"></p>
+              <p id="detail-estimate" class="estimate-detail"></p>
+              <div id="detail-controls" class="actions"></div>
+              <div id="detail-result" class="result" hidden></div>
+              <section id="agent-summary-section" class="log-section" hidden><h3>Antwort des Agenten</h3><p id="agent-summary" class="task-description"></p></section>
+              <p id="detail-error" class="notice error" hidden></p>
+              <section id="detail-activity" class="log-section" hidden><h3>Letzte Agentenaktionen</h3><pre id="detail-log"></pre></section>
+              <div id="detail-downloads" class="download-list"></div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-repos" hidden>
+        <header class="intro">
+          <div><h1>Repositories</h1><p>Durchsuche deine Projekte und wähle aus, woran der Agent arbeiten soll.</p></div>
+          <div class="actions">
+            <button id="open-ideas" type="button" class="button quiet">Projektideen</button>
+            <button id="new-repo" type="button" class="button primary">Neues Repository</button>
+          </div>
+        </header>
+        <section class="panel tracking" aria-labelledby="tracking-title">
+          <span id="tracking-dot" class="tracking-dot" aria-hidden="true"></span>
+          <div><h2 id="tracking-title">Coding-Agent</h2><p id="tracking-location" class="muted">Warte auf Status …</p></div>
+          <button id="tracking-open" class="button quiet" type="button" hidden>Auftrag ansehen</button>
+        </section>
+        <section id="new-repo-panel" class="panel creation-panel" hidden aria-labelledby="new-repo-title">
+          <header class="panel-top"><h2 id="new-repo-title">Repository anlegen</h2><button id="close-new-repo" class="button quiet" type="button">Schließen</button></header>
+          <form id="new-repo-form" class="form">
+            <div class="creation-grid">
+              <label for="repo-target">Speicherort<select id="repo-target"><option value="local">Lokal auf dem Server</option><option value="github">GitHub</option></select></label>
+              <label for="repo-name">Name<input id="repo-name" placeholder="mein-projekt" required maxlength="100" autocomplete="off"></label>
+              <label for="repo-local-base" id="repo-local-field">Erster Branch<input id="repo-local-base" value="main" maxlength="150"></label>
+              <label for="repo-owner" id="repo-owner-field" hidden>GitHub-Organisation <span class="optional">optional</span><input id="repo-owner" placeholder="Leer lassen für dein Konto" maxlength="39"></label>
+            </div>
+            <label for="repo-description">Beschreibung <span class="optional">optional</span><input id="repo-description" maxlength="350"></label>
+            <div id="repo-remote-fields" class="actions" hidden>
+              <label class="checkbox"><input type="checkbox" id="repo-private" checked> Privates Repository</label>
+              <label class="checkbox"><input type="checkbox" id="repo-initialize" checked> Mit README starten</label>
+            </div>
+            <p id="repo-write-info" class="muted" hidden>Für GitHub-Aktionen kannst du in den Einstellungen ein Schreibtoken hinterlegen.</p>
+            <button id="repo-create-submit" type="submit" class="button primary">Repository erstellen</button>
+          </form>
+        </section>
+        <div class="layout repo-layout">
+          <section class="panel repo-sidebar" aria-labelledby="repo-list-title">
+            <header class="panel-top">
+              <div><h2 id="repo-list-title">Deine Repositories</h2><p class="muted" id="repo-source"></p></div>
+              <button id="reload-repos" type="button" class="button quiet">Aktualisieren</button>
+            </header>
+            <label for="repo-search" class="sr-only">Repositories filtern</label>
+            <input type="search" id="repo-search" placeholder="Repository suchen …">
+            <div class="repo-list" id="repo-list" aria-label="Repository auswählen"></div>
+          </section>
+          <section class="panel repo-browser" aria-labelledby="repo-detail-title">
+            <header class="panel-top">
+              <div><h2 id="repo-detail-title">Repository auswählen</h2><p class="muted" id="repo-detail-description"></p></div>
+              <a id="repo-github-link" class="button quiet" target="_blank" rel="noreferrer" hidden>Auf GitHub</a>
+            </header>
+            <div id="repo-detail" hidden>
+              <div class="repo-toolbar">
+                <label for="repo-branch">Branch<select id="repo-branch"></select></label>
+                <div class="actions" id="repo-actions"></div>
+              </div>
+              <details class="branch-editor" id="branch-editor">
+                <summary>Neuen Branch erstellen</summary>
+                <form class="form" id="branch-form">
+                  <div class="field-pair">
+                    <label for="branch-base">Basisbranch<input id="branch-base" required maxlength="150" list="known-branches"><datalist id="known-branches"></datalist></label>
+                    <label for="new-branch-name">Neuer Branch<input id="new-branch-name" required maxlength="150" placeholder="feat/meine-idee"></label>
+                  </div>
+                  <button type="submit" class="button secondary">Branch erstellen</button>
+                </form>
+              </details>
+              <div class="repo-path">
+                <button id="repo-parent" type="button" class="button quiet" hidden>Eine Ebene höher</button>
+                <code id="repo-path"></code>
+              </div>
+              <p id="repo-view-error" class="notice error" hidden></p>
+              <div id="repo-files" class="file-list"></div>
+              <pre id="repo-preview" hidden></pre>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="tab-ideas" hidden>
+        <header class="intro">
+          <div><h1>Ideen &amp; Fortschritt</h1><p>Was sich in deinen Projekten geändert hat und was du als Nächstes bauen kannst.</p></div>
+          <div class="actions">
+            <button id="new-idea" type="button" class="button secondary">Eigene Idee</button>
+            <button id="scan-ideas" type="button" class="button primary">Repositories analysieren</button>
+          </div>
+        </header>
+        <div class="idea-overview">
+          <section class="panel idea-scan" aria-labelledby="idea-scan-title">
+            <h2 id="idea-scan-title">Repository-Scan</h2>
+            <p class="muted" id="scan-status" role="status">Status wird geladen …</p>
+            <progress id="scan-progress" aria-label="Fortschritt des Scans" hidden></progress>
+            <p class="notice" id="scan-warning" hidden></p>
+          </section>
+          <section class="panel idea-level" aria-labelledby="idea-level-title">
+            <div class="level-mark" aria-hidden="true" id="level-mark">1</div>
+            <div>
+              <header><h2 id="idea-level-title">Level <span id="level-number">1</span></h2><span id="total-xp" class="muted">0 XP</span></header>
+              <progress id="level-progress" aria-label="XP bis zum nächsten Level" max="100" value="0"></progress>
+              <p id="level-copy" class="muted">25 XP pro abgeschlossenem Eintrag</p>
+            </div>
+          </section>
+        </div>
+        <section class="panel creation-panel" id="new-idea-panel" aria-labelledby="create-idea-title" hidden>
+          <header class="panel-top"><h2 id="create-idea-title">Eigene Idee festhalten</h2><button type="button" id="close-new-idea" class="button quiet">Schließen</button></header>
+          <form class="form" id="new-idea-form">
+            <div class="field-pair">
+              <label for="idea-name">Titel<input id="idea-name" maxlength="120" required></label>
+              <label for="idea-project">Repository <span class="optional">optional</span><input id="idea-project" list="idea-projects" placeholder="owner/repository" maxlength="150"><datalist id="idea-projects"></datalist></label>
+            </div>
+            <label for="idea-description">Beschreibung <span class="optional">optional</span><textarea id="idea-description" maxlength="1600" rows="3"></textarea></label>
+            <button class="button primary" type="submit">Idee speichern</button>
+          </form>
+        </section>
+        <section aria-labelledby="idea-board-title" class="idea-board-section">
+          <header class="idea-tools">
+            <div><h2 id="idea-board-title" tabindex="-1">Projektübersicht</h2><p id="board-count" class="muted"></p></div>
+            <button id="idea-project-back" type="button" class="button quiet" hidden>Alle Projekte</button>
+          </header>
+          <div id="idea-project-picker">
+            <label for="idea-project-search" class="sr-only">Projekte suchen</label>
+            <input type="search" id="idea-project-search" placeholder="Projekt suchen …" autocomplete="off">
+            <div id="idea-project-grid" class="idea-project-grid"></div>
+          </div>
+          <div id="idea-project-board" hidden>
+            <label for="idea-archived" class="checkbox idea-archive-toggle"><input id="idea-archived" type="checkbox"> Archiv anzeigen</label>
+            <div id="idea-board" class="idea-board"></div>
+          </div>
+        </section>
+        <div class="layout idea-feed-layout" id="idea-project-context" hidden>
+          <section class="panel" aria-labelledby="idea-feed-title">
+            <header class="panel-top"><div><h2 id="idea-feed-title">Git-Aktivität</h2><p class="muted">Commits auf den gescannten Basisbranches</p></div></header>
+            <div id="idea-feed" class="idea-feed"></div>
+          </section>
+          <div class="stack">
+            <section class="panel" aria-labelledby="idea-insight-title">
+              <h2 id="idea-insight-title">Repository-Analysen</h2>
+              <div id="idea-insights" class="idea-insights"></div>
+            </section>
+            <section class="panel" aria-labelledby="idea-jobs-title">
+              <h2 id="idea-jobs-title">Coding-Aufträge</h2>
+              <div id="idea-jobs"></div>
+            </section>
+          </div>
+        </div>
+        <section class="ideas" id="idea-starters" aria-labelledby="idea-title" hidden>
+          <h2 id="idea-title">Ideen zum Weiterbauen</h2>
+          <div id="ideas-grid" class="ideas-grid"></div>
+        </section>
+      </section>
+
+      <section id="tab-chat" hidden>
+        <header class="intro"><div><h1>EVA-Chat</h1><p>Schreib mit EVA, sobald der Coding-Agent frei ist.</p></div></header>
+        <div class="layout chat-layout">
+          <aside class="panel eva-card">
+            <div class="orb" aria-hidden="true"><span></span><span></span><span></span></div>
+            <h2>EVA</h2><span id="eva-state" class="badge neutral">Bereit</span>
+            <div class="voice-controls">
+              <label class="checkbox"><input id="eva-voice" type="checkbox" checked> EVAs Stimme</label>
+              <label for="eva-volume">Lautstärke<input type="range" id="eva-volume" value="80" min="0" max="100"></label>
+              <p class="muted" id="voice-state" role="status"></p>
+            </div>
+          </aside>
+          <section class="panel conversation" aria-label="EVA-Unterhaltung">
+            <header class="panel-top"><h2>Unterhaltung</h2><button id="clear-chat" class="button quiet" type="button">Verlauf leeren</button></header>
+            <p id="chat-blocked" class="notice" hidden></p>
+            <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+            <form class="chat-form" id="chat-form">
+              <label for="chat-input" class="sr-only">Nachricht an EVA</label>
+              <textarea id="chat-input" required maxlength="4000" rows="2" placeholder="Nachricht an EVA …"></textarea>
+              <button class="button primary" id="send-chat" type="submit">Senden</button>
+            </form>
+          </section>
+        </div>
+      </section>
+
+      <section id="tab-settings" hidden>
+        <header class="intro"><div><h1>Einstellungen</h1><p>Plane den Nachtbetrieb und lege die Prüfungen deiner Projekte fest.</p></div></header>
+        <div class="layout settings-layout">
+          <div class="stack">
+            <section class="panel" aria-labelledby="night-title">
+              <header class="panel-top"><h2 id="night-title">Nachtbetrieb</h2><label class="checkbox"><input type="checkbox" id="timer-toggle"> Aktiv</label></header>
+              <form id="schedule-form" class="form">
+                <div class="field-pair">
+                  <label for="window-start">Beginn<input type="time" id="window-start" required></label>
+                  <label for="window-end">Ende<input type="time" id="window-end" required></label>
+                </div>
+                <label for="timezone">Zeitzone<input id="timezone" required maxlength="70" placeholder="UTC oder Europe/Berlin"></label>
+                <button class="button primary" type="submit">Zeitfenster speichern</button>
+              </form>
+            </section>
+            <section class="panel" aria-labelledby="runtime-title">
+              <h2 id="runtime-title">Modell und Laufzeit</h2>
+              <form id="runtime-form" class="form">
+                <label for="runtime-model">Lokales Coding-Modell<select id="runtime-model" required></select></label>
+                <div class="field-pair">
+                  <label for="attempt-minutes">Min. je Versuch<input id="attempt-minutes" type="number" min="5" max="90" required></label>
+                  <label for="request-minutes">Min. je Modellaufruf<input id="request-minutes" type="number" min="1" max="25" required></label>
+                </div>
+                <label for="attempt-count">Maximale Versuche<input id="attempt-count" type="number" min="1" max="5" required></label>
+                <button class="button primary" type="submit">Modell und Limits speichern</button>
+              </form>
+            </section>
+            <section class="panel" aria-labelledby="journal-title">
+              <header class="panel-top"><h2 id="journal-title">Systemprotokoll</h2><button class="button quiet" id="refresh-journal" type="button">Anzeigen</button></header>
+              <pre id="journal" hidden></pre>
+            </section>
+          </div>
+          <div class="stack">
+          <section class="panel" aria-labelledby="projects-title">
+            <h2 id="projects-title">Projekte und Prüfungen</h2>
+            <ul class="project-list" id="projects-list"></ul>
+            <form class="form project-form" id="project-form">
+              <label for="repository">Repository<input id="repository" placeholder="owner/repository oder local/projekt" required maxlength="150"></label>
+              <label for="branch">Basisbranch<input id="branch" value="main" required maxlength="150"></label>
+              <label for="checks">Prüfbefehle <span class="optional">JSON</span><textarea id="checks" required rows="4">[["python", "-m", "unittest", "discover", "-v"]]</textarea></label>
+              <button class="button primary" type="submit">Projekt speichern</button>
+            </form>
+          </section>
+          <section class="panel" aria-labelledby="github-title">
+            <h2 id="github-title">GitHub-Verbindung</h2>
+            <p id="github-connection" class="muted">Hinterlege Zugriff für deine GitHub-Repositories.</p>
+            <form class="form project-form" id="github-token-form" autocomplete="off">
+              <label for="github-token-mode">Verwendung<select id="github-token-mode"><option value="read">Lesen und Agent-Zugriff</option><option value="write">Repositories und Branches anlegen</option></select></label>
+              <label for="github-token">GitHub-Token<input type="password" id="github-token" maxlength="255" autocomplete="new-password"></label>
+              <div class="actions">
+                <button type="submit" class="button primary">Token speichern</button>
+                <button id="remove-token" type="button" class="button quiet">Token entfernen</button>
+              </div>
+            </form>
+          </section>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <noscript>Diese Zentrale benötigt JavaScript.</noscript>
+</body>
+</html>

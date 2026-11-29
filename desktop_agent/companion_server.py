@@ -9,6 +9,7 @@ import os
 import threading
 import urllib.error
 import urllib.request
+from contextlib import ExitStack
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -111,6 +112,7 @@ def handler_factory(
     chat_model: str | None = None,
     voice=None,
     web_token: str | None = None,
+    busy=None,
 ):
     if len(token) < 32 or token.startswith("CHANGE_ME") or not token.isascii():
         raise ValueError(
@@ -118,7 +120,8 @@ def handler_factory(
         )
     ollama_url = validate_url(ollama_url)
     chat_model = chat_model or model
-    busy = threading.Lock()
+    if busy is None:
+        busy = threading.Lock()
     playground = None
     if web_token:
         from interfaces.voice_playground import VoicePlayground
@@ -277,6 +280,7 @@ def main():
             warm_chat_model(ollama_url, chat_model)
         except (OSError, ValueError, RuntimeError):
             print("Textmodell noch nicht bereit; erneuter Versuch bei der nächsten Nachricht.")
+    busy = threading.Lock()
     handler = handler_factory(
         token,
         ollama_url,
@@ -286,8 +290,17 @@ def main():
         web_token=os.getenv("EVA_WEB_TOKEN", "").strip()
         if os.getenv("EVA_WEB_ENABLED", "false").lower() in {"true", "1", "yes"}
         else None,
+        busy=busy,
     )
-    with ThreadingHTTPServer((host, port), handler) as server:
+    socket_path = os.getenv("EVA_COMPANION_GPU_SOCKET")
+    with ThreadingHTTPServer((host, port), handler) as server, ExitStack() as control:
+        if socket_path:
+            from .gpu_pause import gpu_control
+
+            try:
+                control.enter_context(gpu_control(Path(socket_path), voice, busy))
+            except (OSError, ValueError) as exc:
+                print(f"EVA-GPU-Steuerung konnte nicht gestartet werden ({exc}).", flush=True)
         print(
             f"EVA Bridge auf {host}:{port}, Chat {chat_model}, Vision {model}. Beenden: Strg+C.",
             flush=True,
@@ -297,6 +310,7 @@ def main():
         except KeyboardInterrupt:
             pass
         finally:
+            control.close()
             voice.shutdown()
 
 

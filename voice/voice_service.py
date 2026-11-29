@@ -53,6 +53,7 @@ class VoiceService:
         self._request_id = 0
         self._active_id: int | None = None
         self._ready = False
+        self._unloading = False
         self._error = ""
         self._worker_status: dict[str, Any] = {}
         self._response_fragments: list[str] = []
@@ -217,6 +218,9 @@ class VoiceService:
             )
             environment["GGML_BACKEND"] = "CUDA0"
         self._ready_event.clear()
+        self._ready = False
+        self._error = ""
+        self._worker_status.clear()
         self._process = subprocess.Popen(
             command,
             cwd=self.project_root,
@@ -258,6 +262,8 @@ class VoiceService:
         if process is None or process.stdout is None:
             return
         for line in process.stdout:
+            if self._unloading or process is not self._process:
+                return
             try:
                 event = json.loads(line)
             except json.JSONDecodeError:
@@ -347,7 +353,7 @@ class VoiceService:
                 self._error = str(event.get("error", "TTS-Fehler"))
                 logger.error("Voice: %s", self._error)
                 self._publish({"type": "audio_error", "error": self._error})
-        if process.poll() is not None:
+        if process is self._process and not self._unloading and process.poll() is not None:
             self._ready = False
             if not self._error:
                 self._error = f"TTS-Worker wurde mit Code {process.returncode} beendet."
@@ -538,15 +544,39 @@ class VoiceService:
             else None,
         }
 
-    def shutdown(self) -> None:
-        """Beendet den Worker und die Audioausgabe vollständig."""
+    def unload(self) -> None:
+        """Beendet den TTS-Unterprozess und gibt dessen Modell und GPU-Speicher frei."""
         self.stop()
-        self._send("shutdown")
+        self._ready = False
         process = self._process
-        if process is not None:
+        if process is None:
+            return
+        self._unloading = True
+        try:
+            if process.poll() is None:
+                self._send("shutdown")
             try:
-                process.wait(timeout=5.0)
+                process.wait(timeout=6.0)
             except subprocess.TimeoutExpired:
                 process.terminate()
-        self.audio.shutdown()
-        self._ready = False
+                try:
+                    process.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=2.0)
+            for reader in (self._reader, self._stderr_reader):
+                if reader is not None:
+                    reader.join(timeout=1.0)
+            self._process = None
+            self._reader = None
+            self._stderr_reader = None
+            self._ready_event.clear()
+        finally:
+            self._unloading = False
+
+    def shutdown(self) -> None:
+        """Beendet den Worker und die Audioausgabe vollständig."""
+        try:
+            self.unload()
+        finally:
+            self.audio.shutdown()
