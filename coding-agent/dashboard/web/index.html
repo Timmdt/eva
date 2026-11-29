@@ -187,6 +187,27 @@
       </section>
 
       <section id="tab-ideas" hidden>
+        <section id="idea-start-view" aria-labelledby="idea-start-title" hidden>
+          <header class="intro">
+            <div><h1 id="idea-start-title" tabindex="-1">Branch erstellen?</h1><p id="idea-start-name"></p></div>
+          </header>
+          <div class="panel form">
+            <div class="actions">
+              <button id="choose-idea-branch" class="button primary" type="button">Ja</button>
+              <button id="skip-idea-branch" class="button secondary" type="button">Nein, überspringen</button>
+            </div>
+            <form id="idea-branch-form" class="form" hidden>
+              <p id="idea-branch-project" class="muted" hidden></p>
+              <label id="idea-branch-repo-field" for="idea-branch-repo">Repository<select id="idea-branch-repo" required></select></label>
+              <div class="field-pair">
+                <label for="idea-branch-name">Neuer Branch<input id="idea-branch-name" required maxlength="150" placeholder="feat/meine-idee"></label>
+                <label for="idea-branch-base">Basisbranch<input id="idea-branch-base" required maxlength="150"></label>
+              </div>
+              <button id="create-idea-branch" class="button primary" type="submit">Branch erstellen</button>
+            </form>
+            <p id="idea-start-error" class="notice error" role="alert" hidden></p>
+          </div>
+        </section>
         <header class="intro">
           <div><h1>Ideen &amp; Fortschritt</h1><p>Was sich in deinen Projekten geändert hat und was du als Nächstes bauen kannst.</p></div>
           <div class="actions">

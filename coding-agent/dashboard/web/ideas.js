@@ -15,6 +15,7 @@
   let view = null;
   let editing = null;
   let selected = null;
+  let startingIdea = null;
   let projects = new Map();
   let signatures = {};
 
@@ -170,6 +171,7 @@
   }
 
   function chooseProject(key) {
+    closeIdeaStart();
     selected = key;
     editing = null;
     view = null;
@@ -183,16 +185,99 @@
     $("idea-board-title").scrollIntoView({block:"nearest"});
   }
 
-  async function updateIdea(id, fields) {
-    const {earned} = await api("/api/ideas/update", {id, ...fields});
+  async function updateIdea(entry, fields) {
+    const {earned} = await api("/api/ideas/update", {id: entry.id, ...fields});
     if (earned) {
       notice("Abgeschlossen · +" + earned + " XP");
       const level = $("level-mark");
       level.classList.remove("reward");
       requestAnimationFrame(() => level.classList.add("reward"));
     }
+    if (fields.status === "doing" && entry.status !== "doing" && !startingIdea &&
+        currentTab === "ideas" && selected === projectKey(entry.repo)) {
+      $("idea-archived").checked = false;
+      showIdeaStart(entry);
+    }
     if ("repo" in fields && projectKey(fields.repo) !== selected) chooseProject(projectKey(fields.repo));
     else await loadIdeas();
+  }
+
+  function ideaStartError(message = "") {
+    const target = $("idea-start-error");
+    target.textContent = message;
+    target.hidden = !message;
+  }
+
+  function showIdeaStart(entry) {
+    startingIdea = entry;
+    $("idea-start-name").textContent = entry.title;
+    const form = $("idea-branch-form");
+    form.reset();
+    form.hidden = true;
+    for (const control of form.elements) control.disabled = false;
+    $("choose-idea-branch").disabled = false;
+    $("skip-idea-branch").disabled = false;
+    ideaStartError();
+    $("idea-start-view").hidden = false;
+    $("idea-start-title").focus();
+  }
+
+  function closeIdeaStart() {
+    startingIdea = null;
+    $("idea-start-view").hidden = true;
+  }
+
+  function setIdeaBranchBase() {
+    const [option] = $("idea-branch-repo").selectedOptions;
+    $("idea-branch-base").value = option?.dataset.base || "";
+  }
+
+  async function showIdeaBranchForm() {
+    const entry = startingIdea;
+    const choice = $("choose-idea-branch");
+    choice.disabled = true;
+    ideaStartError();
+    let repositories = [];
+    try {
+      ({repositories} = await api("/api/repositories"));
+    } catch (error) {
+      if (startingIdea !== entry) return;
+      if (!entry.repo) {
+        ideaStartError(error.message);
+        choice.disabled = false;
+        return;
+      }
+    }
+    if (startingIdea !== entry) return;
+    const repo = $("idea-branch-repo");
+    const placeholder = node("option", "Repository auswählen");
+    placeholder.value = "";
+    placeholder.disabled = true;
+    repo.replaceChildren(placeholder);
+    if (entry.repo) {
+      const known = repositories.find(item => same(item.name, entry.repo));
+      const project = state?.projects.find(item => same(item.id, entry.repo));
+      const scanned = view?.repositories.find(item => same(item.name, entry.repo));
+      repositories = [known || {name: entry.repo, base: project?.base || scanned?.branch || "main"}];
+    }
+    for (const {name, base} of repositories) {
+      const option = node("option", name);
+      option.value = name;
+      option.dataset.base = base;
+      repo.append(option);
+    }
+    repo.value = repositories.length && entry.repo ? repositories[0].name : "";
+    setIdeaBranchBase();
+    $("idea-branch-repo-field").hidden = Boolean(entry.repo);
+    $("idea-branch-project").textContent = entry.repo || "";
+    $("idea-branch-project").hidden = !entry.repo;
+    $("idea-branch-form").hidden = false;
+    (entry.repo ? $("idea-branch-name") : repo).focus();
+  }
+
+  function returnToIdeaBoard() {
+    closeIdeaStart();
+    $("idea-board-title").focus();
   }
 
   function editField(label, type, value, maxLength) {
@@ -235,7 +320,7 @@
       try {
         const fields = {title: title.value, detail: detail.value, notes: notes.value};
         if (repoField) fields.repo = repoField.value.trim();
-        await updateIdea(entry.id, fields);
+        await updateIdea(entry, fields);
         editing = null;
         if (view) renderBoard(view.entries, true);
       } catch (error) { notice(error.message, true); }
@@ -283,7 +368,7 @@
     move.value = entry.status;
     move.addEventListener("change", async () => {
       move.disabled = true;
-      try { await updateIdea(entry.id, {status: move.value}); }
+      try { await updateIdea(entry, {status: move.value}); }
       catch (error) { move.value = entry.status; notice(error.message, true); }
       finally { move.disabled = false; }
     });
@@ -449,6 +534,31 @@
   });
   $("idea-project-back").addEventListener("click", () => chooseProject(null));
   $("idea-project-search").addEventListener("input", renderProjectPicker);
+  $("choose-idea-branch").addEventListener("click", showIdeaBranchForm);
+  $("skip-idea-branch").addEventListener("click", returnToIdeaBoard);
+  $("idea-branch-repo").addEventListener("change", setIdeaBranchBase);
+  $("idea-branch-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const entry = startingIdea;
+    const form = event.currentTarget;
+    const data = {repo: $("idea-branch-repo").value, base: $("idea-branch-base").value.trim(),
+      branch: $("idea-branch-name").value.trim()};
+    for (const control of form.elements) control.disabled = true;
+    $("skip-idea-branch").disabled = true;
+    ideaStartError();
+    try {
+      const {branch} = await api("/api/branches", data);
+      notice("Branch " + branch + " wurde erstellt.");
+      if (startingIdea === entry) returnToIdeaBoard();
+    } catch (error) {
+      if (startingIdea === entry) ideaStartError(error.message);
+    } finally {
+      if (startingIdea === entry) {
+        for (const control of form.elements) control.disabled = false;
+        $("skip-idea-branch").disabled = false;
+      }
+    }
+  });
   document.addEventListener("eva-idea-project", event => chooseProject(projectKey(event.detail)));
   $("idea-archived").addEventListener("change", () => {
     editing = null;
@@ -467,6 +577,7 @@
     view = null;
     editing = null;
     selected = null;
+    closeIdeaStart();
     projects = new Map();
     signatures = {};
     $("new-idea-form").reset();
