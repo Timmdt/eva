@@ -156,6 +156,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16rem; overflo
 #tab-ideas progress::-webkit-progress-value { background: var(--accent); border-radius: 12px; }
 #tab-ideas progress::-moz-progress-bar { background: var(--accent); border-radius: 12px; }
 #level-copy { margin-top: 5px; }
+#idea-start-view:not([hidden]) ~ * { display: none; }
+#idea-start-view .panel { max-width: 680px; margin-bottom: 40px; }
 .idea-board-section { margin: 25px 0 27px; }
 .idea-tools { display: flex; justify-content: space-between; align-items: end; gap: 10px; margin-bottom: 12px; }
 #idea-board-title { overflow-wrap: anywhere; }
