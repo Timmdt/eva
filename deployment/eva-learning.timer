@@ -1,0 +1,10 @@
+[Unit]
+Description=EVA Lernlauf einmal pro Woche
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00 UTC
+Persistent=true
+Unit=eva-learning.service
+
+[Install]
+WantedBy=timers.target
