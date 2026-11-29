@@ -15,7 +15,7 @@ from .config import VoiceConfig
 
 def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Validate EVA voice references and cache XTTS conditioning."
+        description="Validate EVA voice references and prepare the selected TTS engine."
     )
     parser.add_argument("references", nargs="*", type=Path)
     parser.add_argument("--validate-only", action="store_true")
@@ -77,9 +77,43 @@ def main() -> int:
     root = Path(__file__).resolve().parents[1]
     load_env_file(root / ".env")
     config = VoiceConfig.from_env().resolved(root)
+    if config.engine == "qwen3":
+        if args.references:
+            raise ValueError("Qwen verwendet EVA_TTS_QWEN_REFERENCE und das zugehörige Transkript.")
+        print(inspect_wav(config.qwen_reference))
+        if not config.qwen_reference_text.read_text(encoding="utf-8").strip():
+            raise ValueError("Das Qwen-Referenztranskript ist leer.")
+        if args.validate_only:
+            print("Smith-Referenz und Transkript vorhanden.")
+            return 0
+        try:
+            import qwen_tts  # noqa: F401
+        except ImportError:
+            if not config.qwen_python.is_file():
+                raise RuntimeError(f"Qwen-Umgebung fehlt: {config.qwen_python}") from None
+            os.execv(
+                str(config.qwen_python),
+                [str(config.qwen_python), "-m", "voice.prepare_voice", *sys.argv[1:]],
+            )
+        from .qwen_engine import QwenEngine
+
+        engine = QwenEngine(
+            model_name=config.qwen_model,
+            revision=config.qwen_revision,
+            reference=config.qwen_reference,
+            reference_text=config.qwen_reference_text,
+            language=config.language,
+            device=config.device,
+            seed=config.seed,
+            threads=config.qwen_threads,
+            denoise=config.qwen_denoise,
+        )
+        print(engine.load())
+        return 0
     references = [path if path.is_absolute() else root / path for path in args.references]
-    references = references or list(config.references)
-    if not references:
+    speaker = config.speaker if not references else ""
+    references = [] if speaker else (references or list(config.references))
+    if not references and not speaker:
         print(
             "Keine Referenz konfiguriert. Setze EVA_VOICE_REFERENCE oder übergib eine WAV-Datei.",
             file=sys.stderr,
@@ -97,6 +131,8 @@ def main() -> int:
         if float(info["clipping_percent"]) > 0.1:
             print("WARNUNG: Referenz enthält auffälliges Clipping.")
     if args.validate_only:
+        if speaker:
+            print(f"XTTS-Stimme: {speaker}; Verfügbarkeit wird beim Modellstart geprüft.")
         return 0
     _ensure_xtts_python(config)
     from .xtts_engine import XTTSEngine
@@ -104,12 +140,15 @@ def main() -> int:
     engine = XTTSEngine(
         model_name=config.model,
         references=references,
+        speaker=speaker,
         language=config.language,
         device=config.device,
         cache_dir=config.cache_dir,
         cache_speaker=config.cache_speaker,
         low_vram_mode=config.low_vram_mode,
         stream_chunk_size=config.stream_chunk_size,
+        gpt_cond_len=config.gpt_cond_len,
+        gpt_cond_chunk_len=config.gpt_cond_chunk_len,
     )
     info = engine.load()
     print(

@@ -1,0 +1,20 @@
+[Unit]
+Description=Rootless Docker for the local coding agent
+StartLimitIntervalSec=120
+StartLimitBurst=3
+
+[Service]
+Type=notify
+NotifyAccess=all
+Environment=PATH=%h/opt/eva/coding-agent/state/docker-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_STATE_DIR=%t/coding-agent-rootlesskit
+Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns
+Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_DISABLE_HOST_LOOPBACK=true
+ExecStart=/usr/bin/aa-exec -p rootlesskit -- %h/opt/eva/coding-agent/state/docker-bin/dockerd-rootless.sh --host=unix://%t/coding-agent-docker.sock --data-root=%h/opt/eva/coding-agent/state/docker-data --exec-root=%t/coding-agent-docker-exec
+Restart=on-failure
+RestartSec=3s
+TimeoutStartSec=90s
+Delegate=yes
+
+[Install]
+WantedBy=default.target

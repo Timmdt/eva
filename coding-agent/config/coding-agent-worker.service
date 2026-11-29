@@ -1,0 +1,16 @@
+[Unit]
+Description=Process locally approved coding tasks
+After=coding-agent-docker.service coding-agent-ollama.service
+Wants=coding-agent-docker.service coding-agent-ollama.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/opt/eva-main/coding-agent
+ExecStartPre=/bin/sh ./scripts/require-main
+ExecStart=/usr/bin/python3 -m orchestrator --state %h/opt/eva/coding-agent/state run
+TimeoutStartSec=8h
+TimeoutStopSec=20s
+UMask=0077
+Nice=5
+MemoryMax=1G
+NoNewPrivileges=yes

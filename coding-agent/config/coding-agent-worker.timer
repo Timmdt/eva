@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the coding task queue every ten minutes
+
+[Timer]
+OnCalendar=*-*-* *:0/10:00 UTC
+Persistent=true
+AccuracySec=30s
+Unit=coding-agent-worker.service
+
+[Install]
+WantedBy=timers.target

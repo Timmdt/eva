@@ -23,6 +23,9 @@ class EvaModuleTest(unittest.TestCase):
         # Module tests neither connect to the user's database nor start voice models.
         self.enterContext(patch("core.eva.EVA._init_rag", return_value=None))
         self.enterContext(patch("core.eva.VoiceService"))
+        # Startup memory can contain default goals and trigger text generation.
+        # Module tests exercise the local fallback, without loading a real LLM.
+        self.enterContext(patch("core.eva.ollama", None))
 
     def test_jarvis_module_can_handle_general_query(self):
         module = JarvisModule()

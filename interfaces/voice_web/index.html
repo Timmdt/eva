@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>EVA · Stimme testen</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+  <div class="page">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="EVA Startseite"><span class="brand-mark">e.</span><span>EVA<span class="brand-sub">Dein Assistent</span></span></a>
+      <div class="header-actions"><a class="quiet-button" href="/vergleich">Vergleich</a><button id="connection" class="quiet-button">Verbinden</button></div>
+    </header>
+
+    <main>
+      <section class="intro">
+        <p class="eyebrow">EVA ZUM ANHÖREN</p>
+        <h1>Dein Text.<br><span>EVAs Stimme.</span></h1>
+        <p class="lead">Teste einen Satz, eine längere Passage oder ein Gespräch.<br class="desktop-break"> Kurze Texte werden in einem Stück gesprochen.</p>
+      </section>
+
+      <section class="quantization-entry" aria-labelledby="quantization-entry-title">
+        <div><p class="eyebrow">QWEN · KLANG UND TEMPO</p><h2 id="quantization-entry-title">Ohne und mit Quantisierung</h2><p>Vergleiche deine bisherige Stimme mit Q8 – mit kurzen und langen Hörproben und der gemessenen Erzeugungszeit.</p></div>
+        <div class="quantization-entry-links"><a class="primary" href="/quantisierung?text=kurz">Kurze Antwort vergleichen</a><a class="secondary" href="/quantisierung?text=lang">Lange Antwort vergleichen</a></div>
+      </section>
+
+      <div class="workspace">
+        <aside class="voice-card" aria-label="Aktuelle Stimme">
+          <div class="voice-orb" aria-hidden="true"><span></span><span></span><span></span></div>
+          <span class="voice-caption">AKTUELLE STIMME</span>
+          <h2>Smith</h2>
+          <p id="voice-model-label">Qwen · Smith-Stimme</p>
+          <div class="voice-tags"><span>Deutsch</span><span>Live-Audio</span></div>
+          <div class="voice-status" role="status"><i id="status-dot"></i><span id="status-text">Verbindung wird geprüft …</span></div>
+          <div class="voice-note"><span aria-hidden="true">↗</span><p>Zum Vergleichen denselben Text mehrmals anhören. Kurze und lange Sätze zeigen unterschiedliche Facetten.</p></div>
+        </aside>
+
+        <section class="editor-card" aria-label="Stimme ausprobieren">
+          <div class="mode-switch" role="group" aria-label="Testmodus">
+            <button id="mode-tts" class="mode active" aria-pressed="true">Text vorlesen</button>
+            <button id="mode-chat" class="mode" aria-pressed="false">Mit EVA sprechen</button>
+          </div>
+          <p id="mode-hint" class="mode-hint">EVA liest deinen Text vor. Ideal, um Klang und Aussprache zu testen.</p>
+          <form id="composer">
+            <div class="editor-label"><label for="message" id="input-label">Was möchtest du hören?</label><span id="char-count">0 / 4000</span></div>
+            <textarea id="message" maxlength="4000" rows="6" spellcheck="true" placeholder="Schreib hier deinen Text …">Da bist du ja. Was nehmen wir uns heute vor?</textarea>
+            <div class="examples"><span>Ausprobieren</span><button type="button" data-sample="greeting">Begrüßung</button><button type="button" data-sample="task">Fehleranalyse</button><button type="button" data-sample="humor">Trockener Humor</button></div>
+            <div id="notice" class="notice" role="alert" hidden></div>
+            <div class="play-controls">
+              <button id="send" class="primary" type="submit"><span aria-hidden="true">▶</span> <span id="send-label">Vorlesen</span></button>
+              <button id="stop" type="button" class="secondary" disabled><span aria-hidden="true">■</span> Stopp</button>
+              <label class="volume" for="volume"><span>Lautstärke</span><input id="volume" type="range" min="0" max="100" value="85"><output id="volume-value">85 %</output></label>
+            </div>
+          </form>
+          <div class="editor-footer"><span id="timing" aria-live="polite">Bereit für deinen Text</span><span>Strg + Enter zum Starten</span></div>
+        </section>
+      </div>
+
+      <section class="recordings" aria-labelledby="recordings-title">
+        <div class="section-heading"><div><p class="eyebrow">NOCH EINMAL ANHÖREN</p><h2 id="recordings-title">Deine Hörproben</h2></div><button id="clear" class="quiet-button" disabled>Leeren</button></div>
+        <div id="recordings-list" aria-live="polite"><div id="empty-recordings" class="empty-recordings"><span aria-hidden="true">≋</span><p>Deine erste Hörprobe wartet auf dich.<small>Nach dem Vorlesen kannst du sie erneut abspielen oder als WAV speichern.</small></p></div></div>
+      </section>
+      <section id="voice-comparison" class="recordings" aria-labelledby="comparison-title" data-enabled="true" data-endpoint="/api/f5-samples" data-name="F5-TTS German" data-prefix="f5-tts" hidden>
+        <div class="section-heading"><div><p class="eyebrow">NEUE STIMME VERGLEICHEN</p><h2 id="comparison-title">F5-TTS German · Hörvergleich</h2></div></div>
+        <p class="lead">Vorbereitete F5-Hörproben mit deiner Smith-Referenz. Eigene Texteingaben oben werden mit der aktuell angezeigten Qwen-Stimme erzeugt.</p>
+        <div id="comparison-samples"></div>
+      </section>
+    </main>
+    <footer class="footer"><span>EVA · Vertraut im Gespräch.</span><span>Texte und Audio bleiben in deinem Netzwerk.</span></footer>
+  </div>
+
+  <dialog id="login-dialog" aria-labelledby="login-title">
+    <form id="login-form" class="login-card">
+      <span class="brand-mark">e.</span><p class="eyebrow">DEINE VERBINDUNG ZU EVA</p><h2 id="login-title">Einmal verbinden.</h2>
+      <p>Gib deinen Web-Zugangscode ein. Er bleibt in diesem Browser gespeichert.</p>
+      <label for="token-input">Web-Zugangscode</label><input id="token-input" type="password" autocomplete="current-password" required placeholder="Zugangscode eingeben">
+      <details><summary>Wo finde ich den Code?</summary><p>Auf dem EVA-Server in der Datei <code>.env</code> unter <code>EVA_WEB_TOKEN</code>.</p></details>
+      <p id="login-error" class="notice" role="alert" hidden></p>
+      <button id="login-submit" class="primary" type="submit">Mit EVA verbinden <span aria-hidden="true">↗</span></button>
+      <button id="logout" class="quiet-button" type="button" hidden>Gespeicherten Zugang entfernen</button>
+    </form>
+  </dialog>
+</body>
+</html>

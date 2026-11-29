@@ -13,6 +13,7 @@ from .ai import ChatTask, create_backend
 from .capture import exclude_from_capture, screenshot
 from .character import DEFAULT_OUTFIT, CharacterState, Outfit
 from .pet import CharacterWindow
+from .speech import PcmPlayback
 from .storage import Conversations, Preferences, credential_token
 from .ui import STYLE, CompactChat, MainWindow
 from .windows import idle_seconds, set_autostart
@@ -37,6 +38,7 @@ class Companion(QObject):
         self.draft = ""
         self.busy = False
         self.task = None
+        self.speech = PcmPlayback(self)
         self.tasks = []
         self.request_mode = None
         self.request_id = 0
@@ -174,6 +176,7 @@ class Companion(QObject):
         self.compact.activateWindow()
         self.compact.view.input.setFocus()
         self.render()
+
     def open_main(self, section="Dashboard"):
         self.state.activity()
         self.main_window.select(section)
@@ -396,6 +399,7 @@ class Companion(QObject):
             )
 
     def begin_request(self, backend, message, mode):
+        self.speech.stop()
         self.request_id += 1
         request_id = self.request_id
         self.busy = self.state.busy = True
@@ -449,6 +453,8 @@ class Companion(QObject):
         self.task = task
         self.tasks.append(task)
         task.delta.connect(lambda text: self.receive_delta(task, text, mode))
+        task.audio.connect(lambda pcm, rate, volume: self.receive_audio(task, pcm, rate, volume))
+        task.audio_error.connect(lambda error: self.audio_error(task, error))
         task.done.connect(lambda result: self.finish(task, result, mode, generation))
         task.error.connect(lambda error: self.finish_error(error) if self.task is task else None)
         task.stopped.connect(lambda: self.task_stopped(task))
@@ -463,9 +469,23 @@ class Companion(QObject):
             self.status = "EVA antwortet …"
             self.schedule_render()
 
+    def receive_audio(self, task, pcm, rate, volume):
+        if self.task is not task or self.quitting or not self.preferences.get("voice_enabled"):
+            return
+        try:
+            self.speech.push(pcm, rate, volume)
+        except (ImportError, RuntimeError) as exc:
+            self.audio_error(task, str(exc))
+
+    def audio_error(self, task, message):
+        if self.task is task:
+            self.notice = message
+            self.schedule_render()
+
     def finish(self, task, result, mode, generation):
         if self.task is not task or self.quitting:
             return
+        self.speech.finish()
         if mode == "chat":
             self.conversations.append("assistant", result)
             self.draft = ""
@@ -474,6 +494,7 @@ class Companion(QObject):
         self.reset_request()
 
     def finish_error(self, error):
+        self.speech.stop()
         self.notice = error
         if self.draft:
             self.notice += "\n\nUnvollständige Antwort:\n" + self.draft
@@ -491,6 +512,7 @@ class Companion(QObject):
         self.schedule_render()
 
     def cancel_request(self):
+        self.speech.stop()
         self.request_id += 1
         if self.task is not None:
             self.task.cancel()
@@ -508,6 +530,7 @@ class Companion(QObject):
         if self.quitting:
             return
         self.quitting = True
+        self.speech.stop()
         self.tick_timer.stop()
         self.observer.stop()
         self.render_timer.stop()

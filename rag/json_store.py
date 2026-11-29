@@ -65,6 +65,11 @@ class RAGCreator:
         response = ollama.embeddings(
             model=self.embedding_model,
             prompt=text,
+            **(
+                {"options": {"num_gpu": int(os.environ["EVA_LLM_NUM_GPU"])}}
+                if "EVA_LLM_NUM_GPU" in os.environ
+                else {}
+            ),
         )
 
         embedding = response.get("embedding")

@@ -1,5 +1,71 @@
 # EVA · Projektbereinigung
 
+## Ergänzung vom 21. November 2026: verworfene TTS-Versuche
+
+Auf Wunsch wurden sowohl der Q8-Branch als auch die lokalen Testinstallationen
+geprüft und bereinigt. Die Änderungen liegen auf `feat/qwen-q8-live-voice`.
+
+- CosyVoice- und F5-Adapter, Probenerzeuger, Paketdateien, der nur für F5
+  benötigte Torch-Patch und sechs zugehörige Adaptertests entfernt: neun
+  überholte Quelldateien. Die beiden Anleitungen sind jetzt kurze Archive
+  der damaligen Ergebnisse statt nicht mehr ausführbarer Installationsanweisungen.
+- Eine nicht aufgerufene Desktop-Methode `react_to_activity` entfernt.
+- Qwens Quantisierungswerkzeug bezieht seine unveränderten Vergleichstexte
+  jetzt selbst; es importiert kein entferntes CosyVoice-Werkzeug mehr.
+- Modultests isolieren nun zusätzlich die Startup-Texterzeugung. Sie lösen
+  keine echte Ollama-Startantwort mehr aus. Zuvor dauerte die Suite dadurch
+  rund 164 Sekunden; im bereinigten Lauf rund 39 Sekunden. Einzelmessungen.
+- Die übrigen Änderungen an Chat, Routing, Memory und RAG sind weiter
+  eingebunden. Insbesondere die GPU-/CPU-Platzierung bleibt erforderlich,
+  damit weitere Modellaufrufe die Sprachausgabe nicht verdrängen.
+
+Sechs lokale Verzeichnisse wurden entfernt:
+
+```text
+.venv-cosyvoice/
+.venv-f5-tts/
+data/models/cosyvoice3/
+data/models/f5-tts-german/
+vendor/cosyvoice/
+vendor/f5-tts/
+```
+
+Dadurch wurden rund **19,45 GiB** zusätzlicher Plattenplatz frei. Die originale
+EVA-Stimme, Smith-Referenzen, persönlichen Einstellungen, Erinnerungen,
+Referenzcaches und bisherigen Vergleichs-WAVs bleiben erhalten. Der Original-
+Quellstand vor dieser Bereinigung ist im Git-Commit `6f1529b` gespeichert.
+Die Herstellerquellen einschließlich der lokalen F5-Korrektur und die beiden
+Paketlisten sind zusätzlich unter `data/benchmarks/cleanup-20261121/` gesichert.
+Eine Rückkehr zu diesen Experimenten erfordert die Neuinstallation anhand
+der Paketlisten und archivierten Modellrevisionen.
+
+Die Q8-Umgebung, alle Qwen-GGUF-Dateien, der bisherige FP16-Rückfall und seine
+Umgebungen bleiben bestehen. Insbesondere `.venv-qwen-fast` ist weiterhin
+Laufzeitabhängigkeit: Der aktive GGML-Worker lädt daraus CUDA-Bibliotheken.
+Das Löschen dieser scheinbar unbenutzten Umgebung würde Q8 beschädigen.
+F5/CosyVoice auf den Vergleichsseiten sind gespeicherte Dateien und benötigen
+die entfernten Modelle nicht.
+
+Prüfung: gesamte Python-Suite mit 222 Tests erfolgreich, davon 35 optionale
+Tests wegen fehlender Zusatzabhängigkeiten übersprungen. Die sechs entfernten
+Tests gehörten ausschließlich zu den entfernten Engines. Zusätzlich bestanden
+fünf Tests in der nativen Qwen-Umgebung und vier Web-Audioplayer-Tests.
+JavaScript-Syntax, Python-Importverweise und unveränderte Qwen-Vergleichstexte
+wurden geprüft. Eine echte Q8-Ausgabe und eine tatsächliche Chatantwort wurden
+über die laufende API erzeugt; alle vier Hörvergleichskataloge sind erreichbar.
+Manifest, Paketlisten und Live-Aufnahmen liegen im genannten Sicherungsordner.
+
+Der anschließende Chromium-Test prüfte alle 18 Dreimodell- und 24
+Quantisierungs-WAVs bytegleich zu ihren Prüfsummen, Wiedergabe, Stopp,
+Download, Anmeldung und Navigation. Der Live-Q8-Test bestätigte vollständige
+PCM-Ausgabe, Bluetooth-Startschutz, manuellen Replay und eine echte Chatantwort
+nach einem Abbruch. Beide Seiten hatten bei 390 px keinen horizontalen
+Überlauf und keine JavaScript-Seitenfehler. Nachweise: `browser/` und
+`comparison/` im Sicherungsordner. Insgesamt 423 vorher erfasste persönliche
+Dateien, Referenzcaches und bestehende Testartefakte blieben bytegleich.
+
+## Historische Bereinigung vom 31. Oktober 2026
+
 Stand: 31. Oktober 2026 (UTC).
 
 ## Ergebnis

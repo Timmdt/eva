@@ -37,6 +37,7 @@ class VoiceMetrics:
     conditioning_ms: float = 0.0
     load_ms: float = 0.0
     audio_seconds: float = 0.0
+    synthesis_seconds: float = 0.0
     real_time_factor: float = 0.0
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
@@ -49,6 +50,7 @@ class VoiceMetrics:
             self.synthesis_finished_at = 0.0
             self.peak_vram_mb = 0
             self.audio_seconds = 0.0
+            self.synthesis_seconds = 0.0
 
     def mark(self, name: str) -> None:
         with self._lock:
@@ -63,6 +65,7 @@ class VoiceMetrics:
             self.real_time_factor = float(values.get("real_time_factor", self.real_time_factor))
             self.load_ms = float(values.get("load_ms", self.load_ms))
             self.audio_seconds += float(values.get("audio_seconds", 0.0))
+            self.synthesis_seconds += float(values.get("synthesis_seconds", 0.0))
 
     def snapshot(self) -> dict[str, float | int]:
         with self._lock:
@@ -79,6 +82,7 @@ class VoiceMetrics:
                 "xtts_load_ms": round(self.load_ms, 1),
                 "speaker_conditioning_ms": round(self.conditioning_ms, 1),
                 "audio_seconds": round(self.audio_seconds, 3),
+                "tts_synthesis_ms": round(self.synthesis_seconds * 1000, 1),
                 "peak_vram_mb": self.peak_vram_mb,
                 "real_time_factor": round(self.real_time_factor, 3),
                 "idle_vram_mb": self.idle_vram_mb,

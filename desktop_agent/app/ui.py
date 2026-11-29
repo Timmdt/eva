@@ -345,6 +345,7 @@ class MainWindow(QMainWindow):
         self.token.setEchoMode(QLineEdit.EchoMode.Password)
         form.addRow("Bridge-Token", self.token)
         check("remember_token", "Token im Windows-Tresor speichern")
+        check("voice_enabled", "Stimme abspielen")
         self.language = QComboBox()
         self.language.addItem("Deutsch", "de")
         form.addRow("Sprache / Oberfläche", self.language)

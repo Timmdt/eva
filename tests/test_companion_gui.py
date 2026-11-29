@@ -10,7 +10,7 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 HAS_QT = importlib.util.find_spec("PySide6") is not None
 if HAS_QT:
@@ -25,6 +25,7 @@ if HAS_QT:
     from desktop_agent.app.capture import screenshot
     from desktop_agent.app.character import DEFAULT_OUTFIT, CharacterState, Outfit
     from desktop_agent.app.controller import Companion
+    from desktop_agent.app.speech import AudioBuffer
     from desktop_agent.app.storage import Conversations, Preferences
     from desktop_agent.app.windows import Taskbar, anchored_position, fallback_taskbar
     from tests.test_companion import serving
@@ -68,6 +69,19 @@ class DesktopCoreTest(unittest.TestCase):
             self.assertEqual(len(restored.items), 2)
             self.assertNotEqual(first, restored.current)
             self.assertEqual(restored.active["messages"][0]["content"], "Anderer Kontext")
+
+    def test_pcm_buffer_survives_underrun_and_drains_without_losing_bytes(self):
+        buffer = AudioBuffer()
+        self.assertFalse(buffer.atEnd())
+        buffer.append(b"\x01\x00" * 10)
+        self.assertEqual(bytes(buffer.read(8)), b"\x01\x00" * 4)
+        self.assertEqual(bytes(buffer.read(100)), b"\x01\x00" * 6)
+        self.assertFalse(buffer.atEnd())
+        buffer.append(b"\x02\x00")
+        buffer.finished = True
+        self.assertFalse(buffer.atEnd())
+        self.assertEqual(bytes(buffer.readAll()), b"\x02\x00")
+        self.assertTrue(buffer.atEnd())
 
     def test_asset_pack_has_all_required_states_and_explicit_static_fallbacks(self):
         outfit = Outfit()
@@ -363,6 +377,48 @@ class CompanionGuiTest(unittest.TestCase):
             self.assertEqual(c.state.current, "listening")
             self.assertEqual(captured[0]["model"], "test-model")
             self.assertNotIn("images", captured[0]["messages"][-1])
+
+    def test_live_audio_reaches_playback_before_the_answer_is_complete(self):
+        release = threading.Event()
+        pcm = b"\x01\x00" * 100
+
+        class AudioBridge(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(200)
+                self.end_headers()
+                for event in (
+                    {"type": "delta", "text": "Alles bereit."},
+                    {
+                        "type": "audio",
+                        "pcm": base64.b64encode(pcm).decode(),
+                        "sample_rate": 24000,
+                        "volume": 0.9,
+                    },
+                ):
+                    self.wfile.write(json.dumps(event).encode() + b"\n")
+                self.wfile.flush()
+                release.wait(3)
+                self.wfile.write(b'{"type":"audio_end"}\n{"type":"done"}\n')
+
+            def log_message(self, *_args):
+                pass
+
+        with serving(AudioBridge) as url:
+            c = self.controller
+            c.speech = Mock()
+            c.token = "x" * 64
+            c.preferences.update({"backend": "bridge", "url": url})
+            try:
+                self.assertTrue(c.send("Hallo"))
+                self.pump_until(lambda: c.speech.push.called)
+                c.speech.push.assert_called_once_with(pcm, 24000, 0.9)
+                self.assertTrue(c.busy)
+            finally:
+                release.set()
+            self.pump_until(lambda: not c.busy)
+            c.speech.finish.assert_called_once()
+            self.assertEqual(c.conversations.active["messages"][-1]["content"], "Alles bereit.")
 
     def test_screen_encoding_is_jpeg_and_resized(self):
         pixmap = QPixmap(3840, 2160)

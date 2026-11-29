@@ -60,6 +60,11 @@ class CompanionClient:
             return json.load(response)
 
     def stream(self, message: str, history: list[dict], image: str | None, mode="chat"):
+        for event in self.stream_events(message, history, image, mode):
+            if event.get("type") == "delta":
+                yield event["text"]
+
+    def stream_events(self, message: str, history: list[dict], image: str | None, mode="chat"):
         with self._open(
             "/desktop/chat",
             {
@@ -75,8 +80,7 @@ class CompanionClient:
                 event = json.loads(line)
                 if event.get("type") == "error":
                     raise RuntimeError(event.get("error", "Antwort fehlgeschlagen."))
-                if event.get("type") == "delta":
-                    yield event["text"]
+                yield event
                 if event.get("type") == "done":
                     return
         raise RuntimeError("Verbindung wurde vor Ende der Antwort getrennt.")

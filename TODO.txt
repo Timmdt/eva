@@ -1,0 +1,208 @@
+TODO – EVA selbst weiterentwickeln
+=================================
+
+Die Aufgaben sind ungefähr nach Umsetzungsdauer sortiert: schnell zuerst.
+Die Zeiten sind Schätzungen für einen Anfänger, einschließlich Nachlesen und
+Ausprobieren. Wenn etwas länger dauert, ist das völlig normal.
+Alle Kästchen sind offen: Das sind Vorschläge, noch keine fertigen Funktionen.
+
+Meine Empfehlung: Beginne mit Aufgabe 01, danach 02 und 03. Wähle später
+danach aus, ob du lieber Python oder die Oberfläche lernen möchtest.
+
+DEIN AKTUELLER AUSGANGSPUNKT
+
+EVA verwendet Qwen-TTS Q8 und spricht zusammenhängende Satzgruppen, während
+die Textantwort entsteht. Uhrzeiten und Eurobeträge werden bereits aufbereitet.
+Diese funktionierende Grundlage kannst du für die folgenden Aufgaben nutzen.
+
+Testseite: http://192.168.2.15:8766/
+Weboberfläche: interfaces/voice_web/index.html, app.js und styles.css
+Web-API: interfaces/voice_playground.py
+Sprachaufbereitung: voice/text_chunker.py und voice/spoken_values.py
+Weiterer Überblick: docs/ENTWICKLERLEITFADEN.md
+
+Für die aktuelle Testseite sind die oben genannten Webdateien der Einstieg.
+Der Entwicklerleitfaden beschreibt daneben den Hauptassistenten; einige seiner
+Modellbeschreibungen stammen noch vom älteren Stand.
+
+
+[ ] 01 – Einen weiteren Beispieltext anbieten
+    Zeit: 20–45 Minuten | Schwierigkeit: sehr leicht | HTML und JavaScript
+    Ziel: Neben Begrüßung und Fehleranalyse gibt es einen Knopf „Zahlen testen“.
+    Dateien: interfaces/voice_web/index.html und app.js
+    Einstieg: Suche in app.js nach „const samples“ und in index.html nach
+    „data-sample“. Schau dir an, wie die vorhandenen Knöpfe verbunden sind.
+    Kleinster Schritt: Ein Knopf füllt das Textfeld mit einem festen Text.
+    Beispiel: „Der Termin beginnt um 08:05 Uhr. Das kostet 1.234,56 Euro.“
+    Fertig, wenn: Der Text erscheint beim Anklicken und lässt sich vorlesen.
+    Du übst: Vorhandenen Code verstehen, Objekte und HTML-Attribute.
+
+
+[ ] 02 – Einen Knopf zum Leeren des Eingabefelds ergänzen
+    Zeit: 30–60 Minuten | Schwierigkeit: sehr leicht | HTML und JavaScript
+    Ziel: Du kannst das Textfeld mit einem Klick leeren.
+    Dateien: interfaces/voice_web/index.html und app.js
+    Einstieg: Suche nach „message“, „char-count“ und „updateButtons“.
+    Kleinster Schritt: Ein zusätzlicher Knopf leert nur das Eingabefeld.
+    Fertig, wenn: Der Zeichenzähler auf null steht, das Feld wieder den Fokus
+    hat und vorhandene Hörproben sowie der Gesprächsverlauf erhalten bleiben.
+    Während einer Generierung soll der Knopf wie das Eingabefeld gesperrt sein.
+    Du übst: Klickereignisse und das Aktualisieren der Oberfläche.
+
+
+[ ] 03 – Die gewählte Lautstärke merken
+    Zeit: 45–90 Minuten | Schwierigkeit: leicht | JavaScript
+    Ziel: Nach dem Neuladen gilt wieder deine zuletzt gewählte Lautstärke.
+    Datei: interfaces/voice_web/app.js
+    Einstieg: Suche nach „volume“, „localStorage“ und dem Lautstärke-Ereignis.
+    Kleinster Schritt: Einen Wert im Browser speichern und beim Laden lesen.
+    Fertig, wenn: Regler, Prozentanzeige und Wiedergabe übereinstimmen und
+    auch ein fehlender oder ungültiger gespeicherter Wert abgefangen wird.
+    Test: 35 % einstellen, neu laden und eine frische Hörprobe erzeugen.
+    Du übst: Browser-Speicher, Zahlenumwandlung und sinnvolle Standardwerte.
+
+
+[ ] 04 – Antworttext kopieren
+    Zeit: 1–2 Stunden | Schwierigkeit: leicht | HTML und JavaScript
+    Ziel: Jede fertige Chatantwort erhält einen Knopf „Text kopieren“.
+    Datei: interfaces/voice_web/app.js; Aussehen bei Bedarf in styles.css
+    Einstieg: Suche nach „newRecording“, „record.content“ und „attachAudio“.
+    Kleinster Schritt: Einen Knopf zu einer fertigen Antwort hinzufügen.
+    Fertig, wenn: Nur der Antworttext kopiert wird und der Erfolg sichtbar ist.
+    Auf der HTTP-Adresse im LAN kann der Browser die Zwischenablage sperren.
+    Biete dann das Markieren des Textes mit einem kurzen Hinweis an.
+    Du übst: Elemente erzeugen und erfolgreiche/fehlgeschlagene Aktionen behandeln.
+
+
+[ ] 05 – Eine einzelne Hörprobe entfernen
+    Zeit: 1–2 Stunden | Schwierigkeit: leicht | JavaScript
+    Ziel: Neben „Leeren“ für alle Aufnahmen gibt es „Entfernen“ pro Aufnahme.
+    Datei: interfaces/voice_web/app.js
+    Einstieg: Suche nach „recordings“, „newRecording“ und „clearRecordings“.
+    Kleinster Schritt: Eine fertige Karte und ihren Eintrag im Array entfernen.
+    Fertig, wenn: Die richtige Karte verschwindet, ihre Audio-URL freigegeben
+    wird und beim letzten gelöschten Eintrag der leere Zustand wieder erscheint.
+    Für den Anfang: Entfernen während einer Generierung sperren und vor dem
+    Entfernen die Wiedergabe über die vorhandene Stoppfunktion beenden.
+    Du übst: Arrays, Lebensdauer von Elementen und Aufräumen von Audio-URLs.
+
+
+[ ] 06 – Zwei neue Abkürzungen richtig aussprechen lassen
+    Zeit: 1–3 Stunden | Schwierigkeit: leicht | Python
+    Ziel: Beispielsweise „zzgl.“ und „vsl.“ werden sinnvoll vorgelesen.
+    Dateien: voice/text_chunker.py und tests/test_voice_streaming.py
+    Einstieg: Suche nach „GERMAN_ABBREVIATIONS“ und „ABBREVIATIONS“.
+    Kleinster Schritt: Erst eine Abkürzung ergänzen, danach die zweite.
+    Fertig, wenn: „zzgl.“ als „zuzüglich“ gesprochen wird und der Punkt darin
+    keine vorzeitige Trennung der Satzgruppe auslöst.
+    Prüfe die Abkürzung mitten im Satz und bei aufgeteilten Textfragmenten.
+    Passende vorhandene Tests findest du bei „german_abbreviations“.
+    Du übst: Wörterbücher/Listen, Textmuster und kleine Regressionstests.
+
+
+[ ] 07 – Hörproben bewerten
+    Zeit: 2–4 Stunden | Schwierigkeit: leicht bis mittel | JavaScript
+    Ziel: Du kannst bei einer Aufnahme „gut“, „Rauschen“, „Stimmwechsel“
+    oder „Ausspracheproblem“ auswählen und eine kurze Notiz hinterlassen.
+    Dateien: interfaces/voice_web/app.js, index.html und styles.css
+    Einstieg: Beginne mit genau einem Auswahlfeld pro fertiger Aufnahme.
+    Kleinster Schritt: Die Bewertung bleibt zunächst nur im geöffneten Tab.
+    Fertig, wenn: Ein Export als JSON Testtext, Bewertung und Notiz enthält.
+    Das hilft dir, dieselben schwierigen Texte später gezielt erneut zu testen.
+    Du übst: Formulare und strukturierte Daten. Das Speichern der Audiodateien
+    über Browser-Neustarts hinweg ist eine separate, deutlich größere Aufgabe.
+
+
+[ ] 08 – Eigene Testtexte als Favoriten speichern
+    Zeit: 3–5 Stunden | Schwierigkeit: mittel | JavaScript
+    Ziel: Du kannst eigene schwierige Texte benennen und später wieder laden.
+    Dateien: interfaces/voice_web/index.html, app.js und styles.css
+    Einstieg: Orientiere dich an den vorhandenen Beispielknöpfen.
+    Kleinster Schritt: Einen Favoriten aus Titel und Text im Browser speichern.
+    Danach: Liste anzeigen, Eintrag laden und Eintrag löschen.
+    Fertig, wenn: Fünf Favoriten nach dem Neuladen noch vorhanden sind und
+    leere sowie zu lange Eingaben verständlich behandelt werden.
+    Du übst: Arrays aus Objekten, JSON und Browser-Speicher.
+
+
+[ ] 09 – Ein kleines Notizbuch als eigenes Python-Werkzeug bauen
+    Zeit: 3–6 Stunden | Schwierigkeit: mittel | Python
+    Ziel: Ein kleines Konsolenprogramm kann Notizen anlegen, auflisten und löschen.
+    Neue Datei: tools/eva_notes.py
+    Geplante Datendatei: data/notes.json
+    Einstieg: Beginne mit einer Liste im Arbeitsspeicher und dem Anzeigen.
+    Danach: Speichern/Laden ergänzen, anschließend Löschen über eindeutige IDs.
+    Fertig, wenn: Eine angelegte Notiz auch beim nächsten Programmstart erscheint
+    und du einen bestimmten Eintrag löschen kannst.
+    Prüfe außerdem den ersten Start ohne vorhandene Datendatei.
+    Du übst: Funktionen, Listen, JSON-Dateien und Fehlermeldungen.
+    Die Anbindung an EVAs Chat ist ein eigener späterer Schritt; dieses Werkzeug
+    wird durch das Anlegen der Datei noch nicht automatisch zum Chatbefehl.
+
+
+[ ] 10 – Den aktuellen Gesprächsverlauf als TXT herunterladen
+    Zeit: 3–6 Stunden | Schwierigkeit: mittel | JavaScript
+    Ziel: Ein Knopf exportiert die im Browser verfügbaren Textnachrichten.
+    Dateien: interfaces/voice_web/index.html und app.js
+    Einstieg: Sieh dir „history“ und den vorhandenen WAV-Download an.
+    Kleinster Schritt: Eine kleine Textdatei aus dem vorhandenen Verlauf erstellen.
+    Fertig, wenn: Nachricht und Antwort mit klaren Rollen in der Datei stehen
+    und Umlaute korrekt bleiben.
+    Beachte: „history“ enthält aktuell nur die letzten acht Einträge. Beschrifte
+    den Export entsprechend; für die ganze Sitzung brauchst du eine zusätzliche
+    Verlaufsliste, getrennt vom begrenzten Kontext für das Sprachmodell.
+    Du übst: Textzusammenbau, Datei-Downloads und getrennte Datenbestände.
+
+
+[ ] 11 – Anzeigen, welchen Text die Stimme tatsächlich bekommt
+    Zeit: 4–8 Stunden | Schwierigkeit: mittel | Python und JavaScript
+    Ziel: Ein aufklappbarer Bereich zeigt die aufbereitete Sprechfassung.
+    Dateien: interfaces/voice_playground.py, interfaces/voice_web/index.html
+    und interfaces/voice_web/app.js
+    Einstieg: Führe zunächst „sanitize_for_speech“ mit Beispielen in Python aus.
+    Kleinster Schritt: Eine Vorschau nur für „Text vorlesen“ bereitstellen.
+    Danach: Einen kleinen API-Endpunkt und die Anzeige im Browser verbinden.
+    Nutze die vorhandene Anmeldung und dieselben Aussprache-/Bereinigungsregeln
+    wie der laufende VoiceService. Die Vorschau soll keine Synthese starten.
+    Fertig, wenn: Aus „08:05 Uhr“ sichtbar „acht Uhr fünf“ wird und der Originaltext
+    im Eingabefeld erhalten bleibt. Probiere auch Abkürzungen und Emojis.
+    Du übst: Zusammenspiel von Oberfläche, HTTP-Anfrage und Python-Funktion.
+
+
+[ ] 12 – Einen kleinen Systemstatus für EVA anzeigen
+    Zeit: 6–10 Stunden | Schwierigkeit: mittel bis anspruchsvoll | Python und JavaScript
+    Ziel: Ein ausklappbarer Bereich zeigt aktives Modell, Bereitschaft und
+    belegten/freien Grafikspeicher.
+    Dateien: interfaces/voice_playground.py und interfaces/voice_web/app.js
+    Zum Lesen: VoiceService.status in voice/voice_service.py und
+    nvidia_memory_mb in voice/metrics.py
+    Einstieg: Zeige zunächst nur Modellname und Bereitschaft aus „/api/status“.
+    Danach: Die vorhandene geschützte API um wenige benötigte Speicherwerte
+    erweitern. Nur diese Felder zurückgeben, nicht die gesamte Konfiguration.
+    Fertig, wenn: Der Status regelmäßig aktualisiert wird und bei fehlender
+    Grafikkarten-Auskunft „nicht verfügbar“ statt eines JavaScript-Fehlers erscheint.
+    Für den Anfang genügt eine Aktualisierung alle zehn Sekunden.
+    Du übst: Daten zwischen Python und Browser übertragen und Fehler behandeln.
+
+
+SO GEHST DU BEI JEDER AUFGABE VOR
+
+1. Lies zuerst die genannten Stellen und beschreibe dir selbst, was sie tun.
+2. Notiere in einem Satz, was danach anders funktionieren soll.
+3. Baue nur den kleinsten Schritt und probiere ihn sofort aus.
+4. Ergänze erst danach Komfort, Aussehen und weitere Sonderfälle.
+5. Prüfe zum Schluss auch einmal Vorlesen, Stopp und eine neue Chatantwort.
+6. Hake die Aufgabe erst ab, wenn du ihre Fertig-Bedingung ausprobiert hast.
+
+Webdateien ändern: Browser mit Strg+F5 neu laden.
+Python-Code des laufenden Servers ändern: Dienst neu starten mit
+    systemctl --user restart eva-companion.service
+Danach warten, bis die Testseite wieder „bereit“ meldet.
+
+Für Aufgabe 06 ist dieser gezielte Test ein guter Einstieg:
+    .venv/bin/python -m unittest tests.test_voice_streaming
+
+Wenn du festhängst, frage gezielt nach dem nächsten Schritt oder nach einer
+Fehlermeldung. Du kannst dir einen Hinweis geben lassen und den Code dann
+selbst schreiben. Für diese Liste brauchst du zunächst weder ein neues
+Sprachmodell noch andere Hardware.

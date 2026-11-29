@@ -136,6 +136,11 @@ ausgeführt. Korrekte Antworten auf diese Fälle garantieren keine fehlerfreie
 Bildinterpretation auf beliebigen Desktops; kleine oder unscharfe Schrift kann
 weiterhin unlesbar sein.
 
-Der Desktop nutzt weiterhin eigene Gespräche. EVAs zentraler Langzeitspeicher,
-Stimme und Module sind über diese Bridge noch nicht angebunden. Sie transportiert
+Die Bridge überträgt neben Text auch laufendes PCM-Audio aus EVAs VoiceService.
+Das aktualisierte Windows-Paket spielt die Stimme bereits während der Erzeugung
+ab; „Stimme abspielen“ ist in den Einstellungen schaltbar. Installation und
+Geschwindigkeitsmessung stehen in [VOICE_PERFORMANCE.md](VOICE_PERFORMANCE.md).
+
+Der Desktop nutzt weiterhin eigene Gespräche. EVAs zentraler Langzeitspeicher
+und Module sind über diese Bridge noch nicht angebunden. Sie transportiert
 Chat und Screenshots zum serverseitigen Modell, keine Maus-/Tastatursteuerung.
