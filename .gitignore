@@ -58,3 +58,7 @@ voice/reference/
 voice/cache/
 *.wav
 *.flac
+
+# Local web research, training datasets and adapters
+.venv-learning/
+data/learning/

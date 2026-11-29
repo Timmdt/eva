@@ -12,6 +12,8 @@ EVA ist ein modularer, lokal betriebener Python-Assistent mit Ollama, semantisch
 
 Der Sentry-PC ist bewusst ein getrenntes Projekt und nicht Bestandteil dieses Repositories. EVA stellt dafür ausschließlich die lokalen, token-geschützten Gegenstellen `/health`, `/presence` und `/shutdown` bereit. Ein kopierfertiger Implementierungsauftrag liegt in `docs/SENTRY_PC_PROMPT.md`. Der optionale Desktop-Agent ergänzt Schreibtisch-Präsenz; Gesichtserkennung ist ausdrücklich kein Authentifizierungsfaktor für kritische Aktionen.
 
+Web-Recherche mit geprüften Trainingsdaten und lokalem LoRA-Fine-Tuning: [Anleitung](docs/WEB_LEARNING.md).
+
 ## Schnellstart
 
 ```bash

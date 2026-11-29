@@ -1,0 +1,8 @@
+# Separate environment recommended; optional, never required by the EVA server.
+-r requirements.txt
+torch>=2.4,<3
+transformers==5.5.0
+trl==1.0.0
+peft>=0.18,<0.19
+datasets>=3,<5
+accelerate>=1.4,<2

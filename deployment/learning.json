@@ -1,0 +1,19 @@
+{
+  "root": "data/learning",
+  "python": "/home/kati/opt/eva/.venv-learning/bin/python",
+  "base_model": "google/gemma-4-E2B-it",
+  "teacher_model": "gemma4:e2b",
+  "topics": [
+    "Python Generatoren Dokumentation",
+    "Python Fehlerbehandlung Dokumentation"
+  ],
+  "domains": [
+    "docs.python.org"
+  ],
+  "min_examples": 20,
+  "min_improvement": 0.02,
+  "max_steps": 50,
+  "max_length": 256,
+  "training_timeout_seconds": 7200,
+  "device": "cpu"
+}

@@ -1,0 +1,10 @@
+[Unit]
+Description=EVA Recherche, Training und Backups
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/kati/opt/eva
+ExecStart=/home/kati/opt/eva/.venv/bin/python -m tools.learning_automation run
+TimeoutStartSec=3h
+Nice=10
+UMask=0077
