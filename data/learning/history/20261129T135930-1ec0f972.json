@@ -1,0 +1,23 @@
+{
+  "id": "20261129T135930-1ec0f972",
+  "status": "waiting_for_review",
+  "backup": "/home/kati/opt/eva/data/learning/backups/20261129T135930-f664b02f",
+  "research": [
+    {
+      "topic": "Python Generatoren Dokumentation",
+      "result": {
+        "new_pending": 1,
+        "search_results": 5,
+        "errors": []
+      }
+    },
+    {
+      "topic": "Python Fehlerbehandlung Dokumentation",
+      "result": {
+        "new_pending": 1,
+        "search_results": 5,
+        "errors": []
+      }
+    }
+  ]
+}
