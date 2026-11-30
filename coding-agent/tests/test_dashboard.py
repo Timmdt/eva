@@ -14,6 +14,7 @@ from zipfile import ZipFile
 
 from dashboard.__main__ import Handler, Server
 from dashboard.control import Dashboard
+from dashboard.learning import today
 from dashboard.learning_sources import python_explanation
 from orchestrator.process import JobCancelled
 from orchestrator.repository import Repository, git
@@ -279,6 +280,9 @@ class DashboardTest(unittest.TestCase):
         start = "/api/learning/missions"
         daily = json.loads(self.request(start, {"kind": "daily"})[2])["id"]
         self.assertEqual(json.loads(self.request(start, {"kind": "daily"})[2])["id"], daily)
+        planned = json.loads(self.request(f"{start}/{daily}")[2])
+        self.assertIn(planned["mode"], {"build", "fix", "refactor"})
+        self.assertTrue(planned["example"])
         key = "local:python:increment:fix"
         mission = json.loads(self.request(start, {"kind": "extra", "key": key})[2])["id"]
         lesson = json.loads(self.request(f"{start}/{mission}")[2])
@@ -309,18 +313,39 @@ class DashboardTest(unittest.TestCase):
 
     def test_learning_mentor_bounds_feedback_and_never_sends_to_external_service(self):
         self.login()
-        key = "local:python:increment:explain"
+        key = "local:python:increment:build"
         mission = json.loads(self.request("/api/learning/missions", {"key": key})[2])["id"]
-        answer = {"id": mission, "answer": "Die Funktion nimmt eine Zahl entgegen und erhöht sie um eins."}
+        draft = "def solve(value):\n    return value"
         with patch("dashboard.learning.ollama_request", return_value={"message": {"content": json.dumps({
-            "score": 90, "feedback": ["Richtig. Gut. Klar. Konkret. Weiter. Zu viel."],
+            "feedback": ["Eine Frage? Richtig. Gut. Klar. Konkret. Weiter. Zu viel."],
         })}}) as mentor:
-            scored = json.loads(self.request("/api/learning/submit", answer)[2])
-        self.assertTrue(scored["passed"])
-        self.assertEqual(len(scored["feedback"]), 5)
+            feedback = json.loads(self.request("/api/learning/mentor", {"id": mission, "adaptive": True, "draft": draft})[2])
+        self.assertEqual(feedback["feedback"], ["Richtig.", "Gut.", "Klar.", "Konkret.", "Weiter."])
         self.assertEqual(mentor.call_args.args, (self.settings.model["port"], "/api/chat"))
-        question = json.loads(self.request("/api/learning/mentor", {"id": mission, "level": 2})[2])
-        self.assertEqual(len(question["feedback"]), 1)
+        hint = json.loads(self.request("/api/learning/mentor", {"id": mission, "level": 2})[2])
+        self.assertEqual(len(hint["feedback"]), 1)
+
+    def test_learning_replaces_an_unfinished_written_daily_with_a_code_exercise(self):
+        self.login()
+        start = "/api/learning/missions"
+        day = today().isoformat()
+        old = {"key": "local:python:increment:explain", "mode": "explain", "title": "Alter Ablauf",
+               "prompt": "Was macht diese Funktion?", "starter": "def solve(value):\n    return value + 1"}
+        with self.app.queue.connect() as db:
+            previous = db.execute("""
+                INSERT INTO learning_missions(key,language,topic,title,mode,kind,day,definition,created)
+                VALUES(?,?,?,?,?,'daily',?,?,?)
+            """, (old["key"], "python", "functions", old["title"], old["mode"], day, json.dumps(old), day)).lastrowid
+        existing = json.loads(self.request(f"{start}/{previous}")[2])
+        self.assertEqual(existing["mode"], "example")
+        self.assertNotIn("?", existing["prompt"])
+        self.assertEqual(self.request("/api/learning/submit", {"id": previous, "answer": "Python"})[0], 400)
+        fresh = json.loads(self.request(start, {"kind": "daily"})[2])["id"]
+        self.assertNotEqual(fresh, previous)
+        mission = json.loads(self.request(f"{start}/{fresh}")[2])
+        self.assertEqual(mission["mode"], "build")
+        self.assertNotEqual(mission["starter"], mission["example"])
+        self.assertEqual(json.loads(self.request(f"{start}/{previous}")[2])["kind"], "extra")
 
     def test_learning_repository_requires_private_authorization_and_pins_commit(self):
         self.login()
@@ -377,7 +402,7 @@ class DashboardTest(unittest.TestCase):
     def test_learning_source_explanation_replaces_free_text_and_source_identifiers(self):
         code = 'def private_function(customer):\n    greeting = "Internal customer note"\n    return greeting if customer else ""\n'
         exercise = python_explanation("owner/project", "a" * 40, "core/math.py", code)
-        self.assertEqual(exercise["mode"], "explain")
+        self.assertEqual(exercise["mode"], "example")
         for value in ("private_function", "customer", "greeting", "Internal customer note"):
             self.assertNotIn(value, exercise["starter"])
         self.assertIn("return", exercise["starter"])

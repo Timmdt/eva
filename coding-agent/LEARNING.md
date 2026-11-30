@@ -6,9 +6,9 @@ Unter **Meine Lernziele** legst du 5, 10, 15 oder 30 Minuten, bevorzugte Themen 
 
 ## Lernmodi
 
-- **Explain** und **Architect** bewerten deine Erklärung anhand von Kriterien. Der Mentor verwendet Qwen 4B auf dem lokalen Coding-Ollama mit deaktivierter Cloud-Anbindung. Bewertete Erklärungen benötigen mindestens 75 von 100 Punkten.
-- **Fix**, **Build**, **Refactoring** und **Bosskampf** prüfen das Verhalten im Lerncontainer. Beim Refactoring gehören eine Änderung am Code und eine kurze Begründung zur Aufgabe.
-- Hinweise gibt es in drei Stufen. Für weitere Fragen erhält der Mentor den bereinigten Ausschnitt und auf Wunsch den aktuellen Entwurf. Antworten und Fortschritt sind getrennt. In SQLite landen Bewertung, Feedback und Lernfortschritt. Der Editor hält laufende Entwürfe im geöffneten Browser-Tab.
+- **Codebeispiele** zeigen eine kleine Funktion mit Erklärung. Über **Ähnliche Übung starten** wechselst du zu einer passenden Änderung am Code.
+- **Code erweitern**, **Fehler beheben**, **Code vereinfachen** und **Bosskampf** beginnen mit vorhandenem Code. Die Abgabe besteht aus deinem geänderten Code. Die Tests prüfen das Verhalten im Lerncontainer. Die Tagesmission wählt aus diesen Übungsarten.
+- Hinweise gibt es in drei Stufen. **Hinweis zu meinem Code** nutzt Qwen 4B auf dem lokalen Coding-Ollama mit deaktivierter Cloud-Anbindung. In SQLite landen Testergebnis, Feedback und Lernfortschritt. Der Editor hält laufende Entwürfe im geöffneten Browser-Tab.
 - XP und Fertigkeitsfortschritt werden für eine bestandene Übung höchstens einmal am selben Tag verbucht.
 
 ## GitHub Explorer
@@ -17,7 +17,7 @@ Das öffentliche EVA-Repository steht als Quelle zur Auswahl. Unter **Einstellun
 
 Die Synchronisierung erkennt Kontorepositories, liest Metadaten und untersucht aktive Quellen regelmäßig. **Synchronisieren** startet einen manuellen Lauf. Projektstruktur, Technologien und Themen werden aus Dateinamen und Verzeichnissen abgeleitet. Aufgaben verlinken auf den konkreten Commit und die ursprüngliche Datei. Für große Repositories wird eine begrenzte Stichprobe kleiner Dateien verwendet. [GitHub-Dokumentation zu Repository-Zugriff und Leserechten](https://docs.github.com/en/rest/repos/repos#list-repositories-for-the-authenticated-user) · [GitHub-Dokumentation zu Git-Bäumen](https://docs.github.com/en/rest/git/trees)
 
-Aus einfachen überprüfbaren Funktionen können Explain-, Fix-, Build-, Refactoring- und Bossmissionen entstehen. Umfangreichere bereinigte Ausschnitte eignen sich für Explain und Architect. Der Extraktor ersetzt Freitextliterale und Bezeichner in strukturellen Ausschnitten und lässt sensible Dateien aus. Geprüft wird mit eigens erstellten Übungen und Testfällen. Die GitHub-Quellen werden lesend geöffnet. Für Projekte ohne geeignete Ausschnitte steht die lokale Übungsbibliothek zur Verfügung.
+Aus einfachen überprüfbaren Funktionen entstehen Codebeispiele und kleine Änderungen am Code. Umfangreichere bereinigte Ausschnitte und die Ordnerstruktur werden als Beispiele angezeigt. Der Extraktor ersetzt Freitextliterale und Bezeichner in strukturellen Ausschnitten und lässt sensible Dateien aus. Geprüft wird mit eigens erstellten Übungen und Testfällen. Die GitHub-Quellen werden lesend geöffnet. Für Projekte ohne geeignete Ausschnitte steht die lokale Übungsbibliothek zur Verfügung.
 
 ## Lokale Codeausführung
 

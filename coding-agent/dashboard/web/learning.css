@@ -32,9 +32,13 @@
 .learn-goals-panel legend { padding: 0 5px; color: var(--muted); font-size: .85rem; }
 .learn-choices { display: flex; flex-wrap: wrap; gap: .5rem .85rem; }
 .learn-prompt { white-space: pre-line; margin-bottom: 12px; }
+.learn-example { margin: 12px 0 16px; }
+.learn-example p { margin: 7px 0 0; color: var(--muted); font-size: .9rem; }
 .learn-sample, .learn-result pre, #learn-repo-components pre {
   max-height: 300px; padding: 12px; overflow: auto; color: var(--text); background: var(--field); border-radius: 9px;
 }
+.learn-sample { margin: 0; }
+.learn-workspace:has(#learn-mentor[hidden]) { grid-template-columns: minmax(0, 1fr); }
 .learn-code-box { display: grid; grid-template-columns: auto minmax(0, 1fr); margin-top: 9px; border: 1px solid var(--line); border-radius: 9px; background: #11131c; }
 .learn-code-inner { position: relative; min-width: 0; }
 .learn-code-box pre, #learn-code { font: 14px/1.55 ui-monospace, "Courier New", monospace; tab-size: 4; margin: 0; padding: 10px 12px; }
