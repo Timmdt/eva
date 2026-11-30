@@ -91,7 +91,7 @@
     }));
     $("learn-history").replaceChildren(...(history.length ? history.map(item => rowButton(item.title,
       [names("languages", item.language), names("modes", item.mode), formatDate(item.created),
-        item.passed ? "Bestanden" : "Offen"].join(" · "), () => openMission(item.id))) :
+        item.mode === "example" ? "Angesehen" : item.passed ? "Bestanden" : "Offen"].join(" · "), () => openMission(item.id))) :
       [empty("Deine begonnenen Missionen erscheinen hier.")]));
   }
 
@@ -189,7 +189,8 @@
       $("learn-goal-difficulty").value = goals.difficulty;
       $("learn-goal-duration").value = goals.duration;
       choices("learn-goal-topics", learning.topics, goals.topics, "topics");
-      choices("learn-goal-modes", learning.modes, goals.modes, "modes");
+      choices("learn-goal-modes", Object.fromEntries(Object.entries(learning.modes).filter(([mode]) => codeModes.has(mode))),
+        goals.modes, "modes");
     }
     const repo = $("learn-goal-repo");
     const previous = form.dataset.dirty ? repo.value : goals.repo;
@@ -278,9 +279,7 @@
     await refresh();
   }
 
-  function renderHighlight() {
-    const code = $("learn-code").value;
-    const highlight = $("learn-highlight");
+  function highlightedCode(code) {
     const output = document.createDocumentFragment();
     let cursor = 0;
     for (const token of code.matchAll(tokens)) {
@@ -291,8 +290,13 @@
       output.append(node("span", token[0], "learn-token-" + kind));
       cursor = token.index + token[0].length;
     }
-    output.append(document.createTextNode(code.slice(cursor) + "\n"));
-    highlight.replaceChildren(output);
+    output.append(document.createTextNode(code.slice(cursor)));
+    return output;
+  }
+
+  function renderHighlight() {
+    const code = $("learn-code").value;
+    $("learn-highlight").replaceChildren(highlightedCode(code + "\n"));
     put("learn-lines", code.split("\n").map((_, index) => index + 1).join("\n"));
     syncEditorScroll();
   }
@@ -305,8 +309,7 @@
   }
 
   function saveDraft() {
-    if (mission) drafts.set(mission.id, {code: $("learn-code").value, writing: $("learn-writing").value,
-      rationale: $("learn-rationale").value});
+    if (mission && codeModes.has(mission.mode)) drafts.set(mission.id, $("learn-code").value);
   }
 
   async function openMission(id) {
@@ -331,20 +334,20 @@
       link.textContent = repo + " · " + path + " · " + commit.slice(0, 7);
     } else link.removeAttribute("href");
     const coding = codeModes.has(mission.mode);
-    $("learn-sample").hidden = coding || !mission.starter;
-    put("learn-sample", mission.starter);
-    $("learn-code-field").hidden = !coding;
-    $("learn-writing-field").hidden = coding;
-    $("learn-rationale-field").hidden = mission.mode !== "refactor";
+    const sample = coding ? mission.example : mission.starter;
+    $("learn-example").hidden = !sample;
+    $("learn-sample").replaceChildren(highlightedCode(sample || ""));
+    put("learn-explanation", mission.explanation || "");
+    $("learn-explanation").hidden = !mission.explanation;
+    $("learn-change-title").hidden = !coding;
+    $("learn-practice-example").hidden = !mission.practice_key;
+    $("learn-answer-form").hidden = $("learn-mentor").hidden = !coding;
     options($("learn-mission-language"), Object.entries(learning?.languages || {}));
     $("learn-mission-language").value = mission.language;
     $("learn-language-switch").hidden = Boolean(mission.source);
     const draft = drafts.get(mission.id);
-    $("learn-code").value = draft?.code ?? (coding ? mission.starter : "");
-    $("learn-writing").value = draft?.writing || "";
-    $("learn-rationale").value = draft?.rationale || "";
+    $("learn-code").value = draft ?? (coding ? mission.starter : "");
     $("learn-submit").disabled = Boolean(mission.passed);
-    $("learn-question").value = "";
     $("learn-mentor-feedback").replaceChildren();
     $("learn-result").hidden = true;
     if (mission.result) renderResult(mission.result);
@@ -395,6 +398,13 @@
     $("learn-workspace").hidden = true;
     $("learn-library").hidden = false;
   });
+  $("learn-practice-example").addEventListener("click", async event => {
+    const control = event.currentTarget;
+    control.disabled = true;
+    try { await startMission({kind: "extra", key: mission.practice_key}); }
+    catch (error) { showError(error); }
+    finally { control.disabled = false; }
+  });
   $("learn-mission-language").addEventListener("change", event => {
     const language = event.currentTarget.value;
     const mode = mission.mode;
@@ -416,14 +426,13 @@
   });
   $("learn-answer-form").addEventListener("submit", async event => {
     event.preventDefault();
-    if (!mission) return;
+    if (!mission || !codeModes.has(mission.mode)) return;
     const id = mission.id;
     const control = $("learn-submit");
     control.disabled = true;
     control.textContent = "Prüfung läuft …";
     try {
-      const answer = $(codeModes.has(mission.mode) ? "learn-code" : "learn-writing").value;
-      const result = await api("/api/learning/submit", {id, answer, rationale: $("learn-rationale").value});
+      const result = await api("/api/learning/submit", {id, answer: $("learn-code").value});
       if (mission?.id === id) {
         mission.passed = result.passed;
         renderResult(result);
@@ -431,20 +440,18 @@
       await refresh();
     } catch (error) { showError(error); }
     finally {
-      control.textContent = "Antwort prüfen";
+      control.textContent = "Code testen";
       control.disabled = Boolean(mission?.passed);
     }
   });
   for (const control of document.querySelectorAll("[data-learn-hint]")) {
     control.addEventListener("click", () => hint({level: Number(control.dataset.learnHint)}).catch(showError));
   }
-  $("learn-mentor-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    const control = event.currentTarget.querySelector("button");
+  $("learn-adaptive-hint").addEventListener("click", async event => {
+    const control = event.currentTarget;
     control.disabled = true;
     try {
-      const draft = mission ? $(codeModes.has(mission.mode) ? "learn-code" : "learn-writing").value.slice(0, 2400) : "";
-      await hint({question: $("learn-question").value, draft});
+      await hint({adaptive: true, draft: $("learn-code").value.slice(0, 2400)});
     }
     catch (error) { showError(error); }
     finally { control.disabled = false; }
@@ -505,9 +512,6 @@
     $("learn-workspace").hidden = true;
     $("learn-library").hidden = false;
     $("learn-code").value = "";
-    $("learn-writing").value = "";
-    $("learn-rationale").value = "";
-    $("learn-question").value = "";
     for (const id of ["learn-sample", "learn-highlight", "learn-mentor-feedback", "learn-result-feedback",
       "learn-output", "learn-repo-list", "learn-repo-components", "learn-repo-missions", "learn-history"]) $(id).replaceChildren();
     show("overview");

@@ -14,7 +14,7 @@ from orchestrator.process import Failure
 from orchestrator.queue import timestamp
 from orchestrator.repository import safe_path
 
-from .learning_content import LANGUAGES, initial_code
+from .learning_content import LANGUAGES, current_exercise, initial_code
 from .repositories import repository_name
 
 PUBLIC_EVA = "timmdt/eva"
@@ -124,16 +124,25 @@ def eva_systemtest_exercises(repo, head, path, source, private):
             "cases": [(["Bitte Systemtest starten"], True), (["modultest"], True), (["ModulTEST"], True),
                       (["nur ein Test"], False), ([""], False)]}
     variants = (
-        ("explain", expected, "Erkläre, wann das EVA-Modul eine Nachricht übernimmt."),
+        ("example", expected, "EVA vereinheitlicht die Groß- und Kleinschreibung und prüft auf zwei Begriffe. Ein Treffer genügt."),
         ("fix", expected.replace(" or ", " and "),
          "Die Kopie akzeptiert zu wenige Nachrichten. Ein einzelner Treffer für systemtest oder modultest soll ausreichen."),
-        ("build", "return False",
-         "Implementiere die Prüfung. Erkenne systemtest oder modultest als Teil der Nachricht unabhängig von Groß- und Kleinschreibung."),
-        ("refactor", expected, "Vermeide die doppelte Umwandlung in Kleinbuchstaben und begründe die Änderung."),
+        ("build", expected, "Erweitere die vorhandene Prüfung um diagnose. Die bisherigen beiden Begriffe sollen weiterhin erkannt werden."),
+        ("refactor", expected, "Speichere die in Kleinbuchstaben umgewandelte Nachricht in einer Variablen und verwende diese für beide Vergleiche."),
     )
     lessons = [{**base, "key": f"github:{head}:eva-systemtest:{mode}", "mode": mode, "prompt": prompt,
                 "starter": initial_code("python", "solve", ("message",), (body,))}
                for mode, body, prompt in variants]
+    lessons[0]["practice_key"] = f"github:{head}:eva-systemtest:build"
+    for lesson in lessons[1:]:
+        lesson.update(example=initial_code("python", "is_ready", ("message",),
+                                            ("return 'bereit' in message.lower()",)),
+                      explanation="lower() behandelt Groß- und Kleinschreibung gleich. in prüft, ob der Suchbegriff im Text vorkommt.")
+        if lesson["mode"] == "build":
+            lesson["cases"] = [*base["cases"], (["DIAGNOSE starten"], True), (["Fehlerdiagnose"], True)]
+            lesson["hints"] = ("Behalte die beiden vorhandenen Prüfungen bei.",
+                               "Füge neben den bestehenden or-Bedingungen eine dritte hinzu.",
+                               "Teste die neue Bedingung mit einer Nachricht, die nur diagnose enthält.")
     lessons.append({**base, "key": f"github:{head}:eva-systemtest:boss", "mode": "boss",
                     "title": "Bosskampf · EVA-Nachrichten filtern", "topic": "collections", "difficulty": 2, "minutes": 15,
                     "prompt": "Kombiniere die EVA-Textprüfung mit einer Zählschleife. Gib die Anzahl der Nachrichten zurück, "
@@ -217,8 +226,8 @@ def python_explanation(repo, head, path, source):
         key = hashlib.sha256(f"{repo}\0{head}\0{path}\0{original}".encode()).hexdigest()[:24]
         topic = "loops" if any(isinstance(item, (ast.For, ast.While)) for item in nodes) else "conditions"
         return {"key": f"github:{key}:structure", "language": "python", "topic": topic, "difficulty": 2,
-                "title": "Kontrollfluss in einer Repository-Funktion", "minutes": 10, "mode": "explain",
-                "prompt": "Erkläre die Struktur des bereinigten Ausschnitts. Welcher Pfad wird wann ausgeführt und wo entsteht der Rückgabewert?",
+                "title": "Kontrollfluss in einer Repository-Funktion", "minutes": 10, "mode": "example",
+                "prompt": "Der bereinigte Ausschnitt zeigt, wie Bedingungen oder Schleifen den Rückgabewert beeinflussen.",
                 "starter": excerpt, "source": {"repo": repo, "commit": head, "path": path},
                 "rubric": ("Richtige Beschreibung der Verzweigung oder Iteration", "Datenfluss und Rückgabewert",
                            "Plausibles Beispiel mit dem gegebenen Ausschnitt"),
@@ -253,24 +262,28 @@ def source_exercises(repo, head, path, language, source, private):
                           "Beachte die Klammern und Operatorrangfolge.")}
         original = ("return " + expression,)
         variants = (
-            ("explain", original, cases, "Erkläre die aus dem Repository extrahierte Berechnung an einem Beispiel."),
+            ("example", original, cases, "Diese Funktion fasst die Berechnung in einem Rückgabewert zusammen. "
+             "Die Klammern halten fest, welche Rechenschritte zuerst ausgeführt werden."),
             ("fix", ("return " + expression + " + 1",), cases,
              "In der Übungskopie wurde der Rückgabewert verändert. Stelle das ursprüngliche Verhalten wieder her."),
-            ("build", ("return 0",), cases,
-             "Die Funktion wurde aus der Kopie entfernt. Implementiere eine Funktion mit demselben Verhalten."),
+            ("build", original, [(args, expected + 3) for args, expected in cases],
+             "Behalte die Berechnung bei und addiere zum Ergebnis drei zusätzliche Einheiten. Ändere dazu den Rückgabewert."),
             ("refactor", original, cases,
-             "Gib einem Zwischenergebnis einen verständlichen Namen. Beschreibe, was dadurch lesbarer wird."),
+             "Speichere ein Zwischenergebnis in einer verständlich benannten Variable. Behalte den Rückgabewert bei."),
             ("boss", ("return " + expression,), [(args, max(0, expected)) for args, expected in cases],
              "Erhalte die ursprüngliche Berechnung. Prüfe zusätzlich, dass das Ergebnis nie negativ ist."),
         )
         for mode, body, tests, prompt in variants:
             if mode == "boss" and tests == cases:
                 continue
-            contract = "" if mode in {"explain", "refactor"} else f" Die ursprüngliche Funktion berechnet {expression}."
+            contract = f" Die ursprüngliche Funktion berechnet {expression}." if mode == "fix" else ""
             topic = {"fix": "testing", "refactor": "functions", "boss": "conditions"}.get(mode, "functions")
+            example = initial_code(language, "double", ("value",), ("return value * 2",)) if mode == "build" else ""
             exercises.append({**base, "key": f"github:{key}:{mode}", "mode": mode, "topic": topic, "prompt": prompt + contract,
                               "minutes": 15 if mode == "boss" else 5, "difficulty": 2 if mode == "boss" else 1,
-                              "starter": initial_code(language, "solve", parameters, body), "cases": tests})
+                              "starter": initial_code(language, "solve", parameters, body), "cases": tests,
+                              "example": example, "practice_key": f"github:{key}:build" if mode == "example" else "",
+                              "explanation": "return gibt den Wert des Ausdrucks an den Aufrufer zurück." if example else ""})
         if len(exercises) >= 10:
             break
     return exercises
@@ -337,7 +350,7 @@ class LearningSources:
         auth = self.authorization()
         with self.queue.connect() as db:
             rows = db.execute("SELECT * FROM learning_sources WHERE enabled AND snapshot IS NOT NULL").fetchall()
-        return [exercise for row in rows if self.allowed(row, auth)
+        return [current_exercise(exercise) for row in rows if self.allowed(row, auth)
                 for exercise in json.loads(row["snapshot"])["exercises"]]
 
     def toggle(self, data):
@@ -457,8 +470,9 @@ class LearningSources:
                 exercises.append({
                     "key": f"github:{repo}:{head}:{language}:architecture", "language": language,
                     "topic": "architecture", "difficulty": 2, "title": "Komponenten und Datenfluss",
-                    "mode": "architect", "minutes": 15, "starter": "\n".join(components),
-                    "prompt": "Ordne den sichtbaren Komponenten Zuständigkeiten zu. Skizziere einen plausiblen Datenfluss und kennzeichne Annahmen.",
+                    "mode": "example", "minutes": 15, "starter": "\n".join(components),
+                    "prompt": "Die Ordnerübersicht zeigt, wo sich die Komponenten des Projekts befinden. "
+                              "Über die Quelldatei kannst du von der Struktur in den konkreten Code wechseln.",
                     "rubric": ("Plausible Zuständigkeiten", "Nachvollziehbarer Datenfluss", "Belegte Aussagen und gekennzeichnete Annahmen"),
                     "hints": ("Suche einen Einstiegspunkt.", "Verfolge Daten vom Einstieg über Verarbeitung bis zur Ausgabe.", "Trenne beobachtete Struktur von Vermutungen."),
                     "source": {"repo": repo, "commit": head, "path": first},

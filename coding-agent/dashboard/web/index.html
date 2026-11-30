@@ -284,7 +284,7 @@
 
       <section id="tab-learning" hidden>
         <header class="intro learn-intro">
-          <div><h1>Learning Hub</h1><p>Verstehe den Code, mit dem du arbeitest.</p></div>
+          <div><h1>Learning Hub</h1><p>Code ansehen, etwas ändern und testen.</p></div>
           <div class="learn-level"><strong id="learn-level">Level 1</strong><span id="learn-xp" class="muted">0 XP</span></div>
         </header>
         <nav class="segmented learn-nav" aria-label="Lernbereiche">
@@ -326,7 +326,7 @@
 
         <div id="learn-practice" class="learn-view" hidden>
           <section class="panel" id="learn-library" aria-labelledby="learn-library-title">
-            <header class="panel-top"><h2 id="learn-library-title">Übungsbibliothek</h2></header>
+            <header class="panel-top"><h2 id="learn-library-title">Codebeispiele und Übungen</h2></header>
             <div class="learn-filters">
               <label>Sprache<select id="learn-library-language"></select></label>
               <label>Thema<select id="learn-library-topic"></select></label>
@@ -341,9 +341,15 @@
                 <div><h2 id="learn-mission-title" tabindex="-1"></h2><p class="muted" id="learn-mission-meta"></p></div>
                 <button id="learn-close-mission" type="button" class="button quiet">Bibliothek</button>
               </header>
-              <p id="learn-mission-prompt" class="learn-prompt"></p>
               <a id="learn-mission-source" class="commit-link" target="_blank" rel="noreferrer" hidden>Quelle auf GitHub</a>
-              <pre id="learn-sample" class="learn-sample" hidden></pre>
+              <section id="learn-example" class="learn-example" aria-labelledby="learn-example-title" hidden>
+                <h3 id="learn-example-title">Codebeispiel</h3>
+                <pre id="learn-sample" class="learn-sample"></pre>
+                <p id="learn-explanation"></p>
+              </section>
+              <h3 id="learn-change-title">Deine Änderung</h3>
+              <p id="learn-mission-prompt" class="learn-prompt"></p>
+              <button id="learn-practice-example" type="button" class="button primary" hidden>Ähnliche Übung starten</button>
               <form id="learn-answer-form" class="form">
                 <div id="learn-code-field">
                   <label id="learn-language-switch">Editor-Sprache<select id="learn-mission-language"></select></label>
@@ -356,9 +362,7 @@
                     </div>
                   </div>
                 </div>
-                <label id="learn-writing-field" for="learn-writing">Antwort<textarea id="learn-writing" rows="6" maxlength="12000"></textarea></label>
-                <label id="learn-rationale-field" for="learn-rationale" hidden>Warum ist deine Lösung klarer?<textarea id="learn-rationale" rows="2" maxlength="1200"></textarea></label>
-                <button id="learn-submit" type="submit" class="button primary">Antwort prüfen</button>
+                <button id="learn-submit" type="submit" class="button primary">Code testen</button>
               </form>
               <section id="learn-result" class="learn-result" aria-labelledby="learn-result-title" hidden>
                 <h3 id="learn-result-title"></h3>
@@ -366,7 +370,7 @@
                 <details id="learn-output-wrapper" hidden><summary>Testausgabe</summary><pre id="learn-output"></pre></details>
               </section>
             </section>
-            <aside class="panel" aria-labelledby="learn-mentor-title">
+            <aside id="learn-mentor" class="panel" aria-labelledby="learn-mentor-title">
               <h2 id="learn-mentor-title">EVA Mentor</h2>
               <div class="actions learn-hints" aria-label="Hinweise">
                 <button type="button" class="button quiet" data-learn-hint="1">Hinweis 1</button>
@@ -374,10 +378,7 @@
                 <button type="button" class="button quiet" data-learn-hint="3">Hinweis 3</button>
               </div>
               <ul id="learn-mentor-feedback" class="learn-mentor-feedback" role="status"></ul>
-              <form id="learn-mentor-form" class="form">
-                <label for="learn-question">Frage zur Mission<textarea id="learn-question" rows="3" maxlength="1000" required></textarea></label>
-                <button class="button secondary" type="submit">Mentor fragen</button>
-              </form>
+              <button id="learn-adaptive-hint" class="button secondary" type="button">Hinweis zu meinem Code</button>
             </aside>
           </div>
         </div>
