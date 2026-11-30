@@ -5,11 +5,13 @@ import re
 LANGUAGES = {"python": "Python", "javascript": "JavaScript", "php": "PHP", "java": "Java"}
 TOPICS = {"functions": "Funktionen", "conditions": "Bedingungen", "loops": "Schleifen",
           "collections": "Datenstrukturen", "testing": "Testing und Debugging", "architecture": "Architektur"}
-MODES = {"build": "Code erweitern", "example": "Codebeispiel", "fix": "Fehler beheben",
-         "refactor": "Code vereinfachen", "boss": "Bosskampf"}
+MODES = {"build": "Code erweitern", "fix": "Debug", "explain": "Explain", "architect": "Architect",
+         "refactor": "Refactor", "example": "Codebeispiel", "boss": "Bosskampf"}
 DIFFICULTIES = {1: "Anfänger", 2: "Fortgeschritten", 3: "Experte"}
-DURATIONS = (5, 10, 15, 30)
+DURATIONS = (5, 10, 15, 20, 30)
 EXECUTABLE = {"fix", "build", "refactor", "boss"}
+WRITTEN = {"explain", "architect"}
+PRACTICE = EXECUTABLE | WRITTEN
 
 # Each case checks the public function contract. Standalone examples illustrate the same concepts.
 EXERCISES = (
@@ -104,7 +106,7 @@ GUIDES = {
 def current_exercise(exercise):
     """Keep earlier missions readable without reopening a written assessment."""
     mode = exercise["mode"]
-    if mode in {"explain", "architect"}:
+    if mode in WRITTEN and not exercise.get("rubric"):
         return {**exercise, "mode": "example",
                 "prompt": ("Dieser Ausschnitt zeigt Code aus einer früheren Mission." if mode == "explain"
                            else "Diese Übersicht zeigt Komponenten aus einer früheren Mission."),
@@ -119,22 +121,35 @@ def current_exercise(exercise):
     return exercise
 
 
-def initial_code(language, name, parameters, body):
+def initial_code(language, name, parameters, body, *, types=None, returns="int"):
+    types = types or {}
+
     def variable(match):
         name = match[0]
-        return "$" + name if name not in {"if", "return", "while", "for", "in", "foreach", "as", "let"} else name
+        reserved = {"if", "return", "while", "for", "in", "foreach", "as", "let", "break", "continue", "true", "false", "null"}
+        return "$" + name if name.isidentifier() and name not in reserved else name
+
+    def translate(statement):
+        lexical = r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|[A-Za-z_]\w*'
+        logical = {"and": "&&", "or": "||", "not": "!", "True": "true", "False": "false"}
+        statement = re.sub(lexical, lambda token: logical.get(token[0], token[0]), statement)
+        if language == "php":
+            if returns == "String":
+                statement = statement.replace(" + ", " . ")
+            statement = re.sub(lexical, variable, statement)
+        return statement
 
     if language == "python":
         lines = []
         for line in body:
             statement = line.strip().removeprefix("let ")
             indent = "    " * (1 + (len(line) - len(line.lstrip())) // 2)
-            lines.append(indent + statement + (":" if statement.startswith(("if ", "while ", "for ")) else ""))
+            lines.append(indent + statement + (":" if statement == "else" or statement.startswith(("if ", "while ", "for ")) else ""))
         return f"def {name}({', '.join(parameters)}):\n" + "\n".join(lines) + "\n"
     arguments = ", ".join("$" + arg if language == "php" else
-                          ("int[] " if arg == "values" else "int ") + arg if language == "java" else arg
+                          types.get(arg, "int[]" if arg == "values" else "int") + " " + arg if language == "java" else arg
                           for arg in parameters)
-    header = ("static int " if language == "java" else "function ") + f"{name}({arguments}) {{"
+    header = (f"static {returns} " if language == "java" else "function ") + f"{name}({arguments}) {{"
     lines = [header]
     depth = 0
     for raw in body:
@@ -156,16 +171,18 @@ def initial_code(language, name, parameters, body):
             depth += 1
         elif statement.startswith(("if ", "while ")):
             word, condition = statement.split(" ", 1)
-            if language == "php":
-                condition = re.sub(r"[A-Za-z_]\w*", variable, condition)
-            lines.append(indent + f"{word} ({condition}) {{")
+            lines.append(indent + f"{word} ({translate(condition)}) {{")
+            depth += 1
+        elif statement == "else":
+            lines.append(indent + "else {")
             depth += 1
         else:
-            if language == "java":
-                statement = statement.replace("let ", "int ")
+            if language == "java" and statement.startswith("let "):
+                declaration = statement.removeprefix("let ")
+                statement = types.get(declaration.split()[0], "int") + " " + declaration
             elif language == "php":
-                statement = re.sub(r"[A-Za-z_]\w*", variable, statement.removeprefix("let "))
-            lines.append(indent + statement + ";")
+                statement = statement.removeprefix("let ")
+            lines.append(indent + translate(statement) + ";")
     while depth:
         lines.append("    " * depth + "}")
         depth -= 1
@@ -196,6 +213,8 @@ def curriculum():
                          "minutes": 15 if mode == "boss" else 5 if difficulty == 1 else 10,
                          "starter": initial_code(language, "solve", parameters, body), "function": "solve",
                          "example": example if mode != "example" else "", "explanation": explanation,
+                         "solution": initial_code(language, "solve", parameters, correct),
+                         "partial": initial_code(language, "solve", parameters, starter),
                          "practice_key": f"local:{language}:{key}:build" if mode == "example" else "",
                          "cases": cases, "rubric": rubric,
                          "hints": (instruction, rubric[-1],

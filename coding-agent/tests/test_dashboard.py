@@ -1,4 +1,5 @@
 import base64
+from datetime import datetime, timezone
 from http.client import HTTPConnection
 from io import BytesIO
 import json
@@ -15,6 +16,7 @@ from zipfile import ZipFile
 from dashboard.__main__ import Handler, Server
 from dashboard.control import Dashboard
 from dashboard.learning import today
+from dashboard.learning_path import LEVELS, PATH_CURRICULUM, local_date
 from dashboard.learning_sources import python_explanation
 from orchestrator.process import JobCancelled
 from orchestrator.repository import Repository, git
@@ -281,18 +283,18 @@ class DashboardTest(unittest.TestCase):
         daily = json.loads(self.request(start, {"kind": "daily"})[2])["id"]
         self.assertEqual(json.loads(self.request(start, {"kind": "daily"})[2])["id"], daily)
         planned = json.loads(self.request(f"{start}/{daily}")[2])
-        self.assertIn(planned["mode"], {"build", "fix", "refactor"})
+        self.assertEqual(planned["mode"], "fix")
         self.assertTrue(planned["example"])
-        key = "local:python:increment:fix"
+        key = "path:python:variable:debug"
         mission = json.loads(self.request(start, {"kind": "extra", "key": key})[2])["id"]
         lesson = json.loads(self.request(f"{start}/{mission}")[2])
         self.assertNotIn("cases", lesson)
         self.assertNotIn("rubric", lesson)
-        self.assertIn("return value - 1", lesson["starter"])
+        self.assertIn("punkte = 1", lesson["starter"])
         fail = {"passed": False, "total": 3, "passed_tests": 0, "feedback": "Prüfe den Ausdruck.", "output": ""}
         good = {"passed": True, "total": 3, "passed_tests": 3, "feedback": "Alle Tests bestanden.", "output": ""}
         submit = "/api/learning/submit"
-        answer = {"id": mission, "answer": "def solve(value):\n    return value + 1"}
+        answer = {"id": mission, "answer": "def solve():\n    punkte = 2\n    return punkte"}
         with patch.object(self.app.learning.runner, "check", side_effect=[fail, good]) as check:
             wrong = json.loads(self.request(submit, answer)[2])
             correct = json.loads(self.request(submit, answer)[2])
@@ -313,7 +315,7 @@ class DashboardTest(unittest.TestCase):
 
     def test_learning_mentor_bounds_feedback_and_never_sends_to_external_service(self):
         self.login()
-        key = "local:python:increment:build"
+        key = "path:python:variable:build"
         mission = json.loads(self.request("/api/learning/missions", {"key": key})[2])["id"]
         draft = "def solve(value):\n    return value"
         with patch("dashboard.learning.ollama_request", return_value={"message": {"content": json.dumps({
@@ -344,8 +346,91 @@ class DashboardTest(unittest.TestCase):
         self.assertNotEqual(fresh, previous)
         mission = json.loads(self.request(f"{start}/{fresh}")[2])
         self.assertEqual(mission["mode"], "build")
+        self.assertEqual(mission["title"], "Eine Variable ändern")
         self.assertNotEqual(mission["starter"], mission["example"])
         self.assertEqual(json.loads(self.request(f"{start}/{previous}")[2])["kind"], "extra")
+
+    def test_learning_path_requires_independent_evidence_and_preserves_xp(self):
+        self.login()
+        start = "/api/learning/missions"
+        submit = "/api/learning/submit"
+        mentor = "/api/learning/mentor"
+        progress = lambda: json.loads(self.request("/api/learning")[2])
+        self.assertEqual(progress()["goals"]["weights"]["python"], 100)
+        self.assertEqual(progress()["goals"]["timezone"], "Europe/Berlin")
+        self.assertEqual(self.request(start, {"key": "path:python:repeat:build"})[0], 409)
+
+        def mission(key):
+            return json.loads(self.request(start, {"key": "path:python:" + key})[2])["id"]
+
+        good = {"passed": True, "total": 3, "passed_tests": 3, "feedback": "Bestanden", "output": ""}
+        with patch.object(self.app.learning.runner, "check", return_value=good):
+            initial = mission("variable:build")
+            value = json.loads(self.request(submit, {"id": initial, "answer": "def solve(): return 2"})[2])
+            self.assertEqual(value["followup"], "path:python:variable-copy:independent")
+            independent = mission("variable-copy:independent")
+            self.assertNotIn("solution", json.loads(self.request(f"{start}/{independent}")[2]))
+            hint = json.loads(self.request(mentor, {"id": independent, "level": 4})[2])
+            self.assertIn("def solve", hint["code"])
+            assisted = json.loads(self.request(submit, {"id": independent, "answer": hint["code"]})[2])
+            self.assertGreater(assisted["earned"], 0)
+            self.assertTrue(assisted["assisted"])
+            self.assertFalse(progress()["paths"]["python"]["stages"][0]["units"][0]["verified"])
+            for key in ("variable-update", "difference", "sequence-order"):
+                mid = mission(key + ":independent")
+                self.assertEqual(self.request(submit, {"id": mid, "answer": "def solve(value): return value"})[0], 200)
+        state = progress()
+        self.assertEqual(state["paths"]["python"]["level"], 1)
+        self.assertEqual(state["paths"]["java"]["level"], 0)
+        self.assertGreater(state["progress"]["xp"], 0)
+        self.assertEqual(self.request(start, {"key": "path:python:hours:build"})[0], 201)
+        self.assertEqual(Dashboard(self.settings, self.origin).learning.state()["paths"]["python"]["level"], 1)
+
+    def test_learning_written_modes_score_grounded_criteria_and_ask_about_a_gap(self):
+        self.login()
+        for key in ("name", "username"):
+            start = "/api/learning/missions"
+            mission = json.loads(self.request(start, {"key": f"path:python:{key}:writing"})[2])["id"]
+            detail = json.loads(self.request(f"{start}/{mission}")[2])
+            self.assertIn(detail["mode"], {"explain", "architect"})
+            sentence = "Die Variable speichert den Namen als Text und gibt ihn an die Anzeige weiter."
+            criteria = [{"met": True, "sentence": 1} for _ in detail["criteria"]]
+            criteria[-1]["sentence"] = 2
+            outcome = {"criteria": criteria, "confidence": "certain", "feedback": ["Der erste Teil passt."],
+                       "question": "Wie gelangt der Wert zur Ausgabe?"}
+            with patch.object(self.app.learning, "model_response", return_value=outcome):
+                result = json.loads(self.request("/api/learning/submit", {"id": mission, "answer": sentence})[2])
+                self.assertFalse(result["passed"])
+                self.assertTrue(result["question"].endswith("?"))
+                self.assertFalse(result["criteria"][-1]["met"])
+                criteria[-1]["sentence"] = 1
+                outcome["confidence"] = "uncertain"
+                uncertain = json.loads(self.request("/api/learning/submit", {"id": mission, "answer": sentence})[2])
+                self.assertFalse(uncertain["passed"])
+                outcome["confidence"] = "certain"
+                self.assertTrue(json.loads(self.request("/api/learning/submit", {"id": mission, "answer": sentence})[2])["passed"])
+
+    def test_learning_path_progresses_to_architecture_in_sequence(self):
+        practice = self.app.learning
+        good = {"passed": True, "total": 2, "passed_tests": 2, "feedback": "Bestanden", "output": ""}
+        reviewed = {"passed": True, "score": 100, "feedback": ["Alle Kriterien erfüllt."]}
+        with (patch.object(practice.runner, "check", return_value=good),
+              patch.object(practice, "evaluate_writing", return_value=reviewed)):
+            for level, (_, units) in enumerate(LEVELS):
+                self.assertEqual(practice.state()["paths"]["python"]["level"], level)
+                for unit in units:
+                    exercise = next(item for item in PATH_CURRICULUM
+                                    if item["language"] == "python" and item["unit"] == unit and item.get("independent"))
+                    mission = practice.start({"key": exercise["key"]})["id"]
+                    result = practice.submit({"id": mission, "answer": "Hier steht eine nachweisbare Erklärung."})
+                    self.assertTrue(result["passed"])
+        self.assertTrue(practice.state()["paths"]["python"]["complete"])
+        self.assertEqual(practice.state()["paths"]["javascript"]["level"], 0)
+
+    def test_learning_day_uses_configured_local_timezone(self):
+        utc = datetime(2026, 6, 7, 22, 30, tzinfo=timezone.utc)
+        self.assertEqual(local_date(utc, "Europe/Berlin").isoformat(), "2026-06-08")
+        self.assertEqual(local_date(utc, "UTC").isoformat(), "2026-06-07")
 
     def test_learning_repository_requires_private_authorization_and_pins_commit(self):
         self.login()
