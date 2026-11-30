@@ -13,6 +13,7 @@ from orchestrator.process import Failure
 
 LEARNING_IMAGE = "eva-learning-worker:1"
 FILES = {"python": "solution.py", "javascript": "solution.js", "php": "solution.php", "java": "Solution.java"}
+FIXTURES = {"werte.txt", "lesson.json", "lesson_support.py", "lesson_support.js", "lesson_support.php", "LessonSupport.java"}
 
 
 class LearningRunner:
@@ -50,8 +51,14 @@ class LearningRunner:
             if language == "php" and not answer.lstrip().startswith("<?php"):
                 answer = "<?php\n" + answer
             data = {key: exercise[key] for key in ("language", "cases", "function")}
+            if exercise.get("writes") == "result.txt":
+                data["writes"] = "result.txt"
             files = {FILES[language]: answer.encode(), "cases.json": json.dumps(data).encode(),
                      "judge.py": Path(__file__).with_name("learning_judge.py").read_bytes()}
+            for name, body in exercise.get("files", {}).items():
+                if name not in FIXTURES or not isinstance(body, str) or len(body) > 4000:
+                    raise ValueError("Ungültige Übungsdatei.")
+                files[name] = body.encode()
             archive = inputs / "source.tar"
             with tarfile.open(archive, "w") as source:
                 for name, body in files.items():
@@ -79,9 +86,21 @@ class LearningRunner:
                 diagnostic = diagnostics[-1] if diagnostics else ""
                 failed_case = re.search(r"Testfall (\d+) liefert", diagnostic)
                 passed_tests = min(count - 1, max(0, int(failed_case[1]) - 1)) if failed_case else 0
-                kind = "syntax" if re.search(r"SyntaxError|Parse error|(?:\.java:\d+: error:)", output, re.I) else "behavior"
+                warning = re.search(r"(?im)^PHP Warning:[^\n]*", output)
+                if re.search(r"SyntaxError|Parse error|(?:\.java:\d+: error:)", output, re.I):
+                    kind = "syntax"
+                elif warning:
+                    kind = "runtime"
+                    diagnostic = warning[0]
+                elif failed_case:
+                    kind = "logic"
+                else:
+                    kind = "runtime"
+                feedback = {"syntax": "Der Code hat einen Syntaxfehler.",
+                            "logic": "Der Code läuft. Ein Rückgabewert stimmt noch nicht.",
+                            "runtime": "Beim Ausführen ist ein Fehler aufgetreten."}[kind]
                 return {"passed": False, "total": count, "passed_tests": passed_tests,
-                        "feedback": diagnostic[:260] if diagnostic else "Die Lösung hat die Prüfung noch nicht bestanden.",
+                        "feedback": " ".join((feedback, diagnostic[:260])).strip(),
                         "output": output, "failure_kind": kind}
             output = log.read_text(errors="replace")[-3500:]
             marker = f"EVA_LEARNING_PASS {count}"

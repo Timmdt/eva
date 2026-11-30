@@ -131,7 +131,7 @@ def eva_systemtest_exercises(repo, head, path, source, private):
         ("refactor", expected, "Speichere die in Kleinbuchstaben umgewandelte Nachricht in einer Variablen und verwende diese für beide Vergleiche."),
     )
     lessons = [{**base, "key": f"github:{head}:eva-systemtest:{mode}", "mode": mode, "prompt": prompt,
-                "starter": initial_code("python", "solve", ("message",), (body,))}
+                "starter": initial_code("python", "solve", ("message",), (body,)), "level": 2, "unit": "boolean"}
                for mode, body, prompt in variants]
     lessons[0]["practice_key"] = f"github:{head}:eva-systemtest:build"
     for lesson in lessons[1:]:
@@ -143,8 +143,28 @@ def eva_systemtest_exercises(repo, head, path, source, private):
             lesson["hints"] = ("Behalte die beiden vorhandenen Prüfungen bei.",
                                "Füge neben den bestehenden or-Bedingungen eine dritte hinzu.",
                                "Teste die neue Bedingung mit einer Nachricht, die nur diagnose enthält.")
+            lesson["solution"] = initial_code("python", "solve", ("message",), (expected + " or 'diagnose' in message.lower()",))
+        else:
+            lesson["solution"] = initial_code("python", "solve", ("message",),
+                                              ("let text = message.lower()", expected.replace("message.lower()", "text"))
+                                              if lesson["mode"] == "refactor" else (expected,))
+    guard = initial_code("python", "solve", ("message",), ("if message is None", "  return True", expected))
+    safeguard = initial_code("python", "solve", ("message",), ("if message is None", "  return False", expected))
+    lessons.append({**base, "key": f"github:{head}:eva-systemtest:guard", "mode": "build",
+                    "title": "EVA vor fehlenden Nachrichten schützen", "level": 0, "unit": "sequence",
+                    "prompt": "Ändere im ersten Zweig das Ergebnis für eine fehlende Nachricht. Für None soll False zurückkommen. "
+                              "Bei echten Nachrichten bleibt die bisherige Erkennung erhalten.",
+                    "starter": guard, "partial": guard, "solution": safeguard, "cases": [*base["cases"], ([None], False)],
+                    "example": "def vorhanden(nachricht):\n    if nachricht is None:\n        return False\n    return True\n",
+                    "explanation": "Die neue Prüfung läuft vor der Textsuche. Bei None beendet return die Funktion sofort.",
+                    "hints": ("Ändere nur den ersten Rückgabewert.", "Bei None ist keine Nachricht vorhanden.",
+                              "Die letzte Zeile bleibt für echte Texte erhalten.")})
+    lessons.append({**base, "key": f"github:{head}:eva-systemtest:explain", "mode": "explain", "level": 2, "unit": "boolean",
+                    "starter": initial_code("python", "solve", ("message",), (expected,)),
+                    "prompt": "Erkläre anhand einer Beispielnachricht, wie EVA entscheidet, ob das Systemtest-Modul sie übernimmt.",
+                    "solution": "EVA wandelt die Nachricht in Kleinbuchstaben um. Enthält sie systemtest oder modultest, ergibt die Prüfung True."})
     lessons.append({**base, "key": f"github:{head}:eva-systemtest:boss", "mode": "boss",
-                    "title": "Bosskampf · EVA-Nachrichten filtern", "topic": "collections", "difficulty": 2, "minutes": 15,
+                    "title": "Bosskampf · EVA-Nachrichten filtern", "topic": "collections", "difficulty": 2, "minutes": 15, "level": 3,
                     "prompt": "Kombiniere die EVA-Textprüfung mit einer Zählschleife. Gib die Anzahl der Nachrichten zurück, "
                               "in denen systemtest oder modultest vorkommt. Zähle jede Nachricht höchstens einmal. "
                               "Groß- und Kleinschreibung spielt keine Rolle.",
@@ -266,23 +286,31 @@ def source_exercises(repo, head, path, language, source, private):
              "Die Klammern halten fest, welche Rechenschritte zuerst ausgeführt werden."),
             ("fix", ("return " + expression + " + 1",), cases,
              "In der Übungskopie wurde der Rückgabewert verändert. Stelle das ursprüngliche Verhalten wieder her."),
-            ("build", original, [(args, expected + 3) for args, expected in cases],
-             "Behalte die Berechnung bei und addiere zum Ergebnis drei zusätzliche Einheiten. Ändere dazu den Rückgabewert."),
+            ("build", original, [(args, max(0, expected)) for args, expected in cases],
+             "Sichere die Weiterverarbeitung ab. Gib null für negative Ergebnisse zurück und behalte die übrigen Ergebnisse bei."),
             ("refactor", original, cases,
              "Speichere ein Zwischenergebnis in einer verständlich benannten Variable. Behalte den Rückgabewert bei."),
             ("boss", ("return " + expression,), [(args, max(0, expected)) for args, expected in cases],
              "Erhalte die ursprüngliche Berechnung. Prüfe zusätzlich, dass das Ergebnis nie negativ ist."),
         )
         for mode, body, tests, prompt in variants:
-            if mode == "boss" and tests == cases:
+            if mode in {"build", "boss"} and tests == cases:
                 continue
             contract = f" Die ursprüngliche Funktion berechnet {expression}." if mode == "fix" else ""
             topic = {"fix": "testing", "refactor": "functions", "boss": "conditions"}.get(mode, "functions")
             example = initial_code(language, "double", ("value",), ("return value * 2",)) if mode == "build" else ""
+            solution = original
+            if mode in {"build", "boss"}:
+                solution = ("let result = " + expression, "if result < 0", "  return 0", "return result")
+            elif mode == "refactor":
+                solution = ("let result = " + expression, "return result")
             exercises.append({**base, "key": f"github:{key}:{mode}", "mode": mode, "topic": topic, "prompt": prompt + contract,
+                              "level": 0 if mode == "fix" else 2 if mode in {"boss", "build"} else 4,
                               "minutes": 15 if mode == "boss" else 5, "difficulty": 2 if mode == "boss" else 1,
                               "starter": initial_code(language, "solve", parameters, body), "cases": tests,
-                              "example": example, "practice_key": f"github:{key}:build" if mode == "example" else "",
+                              "example": example,
+                              "practice_key": f"github:{key}:fix" if mode == "example" else "",
+                              "solution": initial_code(language, "solve", parameters, solution),
                               "explanation": "return gibt den Wert des Ausdrucks an den Aufrufer zurück." if example else ""})
         if len(exercises) >= 10:
             break
@@ -351,7 +379,8 @@ class LearningSources:
         with self.queue.connect() as db:
             rows = db.execute("SELECT * FROM learning_sources WHERE enabled AND snapshot IS NOT NULL").fetchall()
         return [current_exercise(exercise) for row in rows if self.allowed(row, auth)
-                for exercise in json.loads(row["snapshot"])["exercises"]]
+                for exercise in json.loads(row["snapshot"])["exercises"]
+                if "drei zusätzliche Einheiten" not in exercise["prompt"]]
 
     def toggle(self, data):
         repo = repository_name(data.get("repo"))
@@ -439,6 +468,11 @@ class LearningSources:
         topics = ["functions", *(topic for topic, words in TOPIC_PATHS.items()
                                 if any(word in path.lower() for word in words for path in paths))]
         components = sorted({path.split("/", 1)[0] for path in paths})[:24]
+        component_details = []
+        for component in components:
+            count = sum(path == component or path.startswith(component + "/") for path in paths)
+            component_details.append({"name": component, "files": count,
+                                      "difficulty": 3 if count > 40 else 2 if count > 8 else 1})
         technologies = sorted({MANIFESTS[PurePosixPath(path).name] for path in paths if PurePosixPath(path).name in MANIFESTS})
         exercises = []
         for language in LANGUAGES:
@@ -477,8 +511,22 @@ class LearningSources:
                     "hints": ("Suche einen Einstiegspunkt.", "Verfolge Daten vom Einstieg über Verarbeitung bis zur Ausgabe.", "Trenne beobachtete Struktur von Vermutungen."),
                     "source": {"repo": repo, "commit": head, "path": first},
                 })
+                exercises.append({
+                    "key": f"github:{repo}:{head}:{language}:component-plan", "language": language,
+                    "topic": "architecture", "level": 10, "unit": "boundary", "difficulty": 3,
+                    "title": "Eine Komponente im Repository planen", "mode": "architect", "minutes": 20,
+                    "starter": "\n".join(components),
+                    "prompt": "Plane, wie eine neue Eingabe geprüft und verarbeitet wird. Ordne die Schritte passenden Ordnern zu "
+                              "und beschreibe den Datenfluss sowie den Umgang mit ungültigen Eingaben.",
+                    "rubric": ("Konkrete Zuordnung von mindestens zwei Verantwortlichkeiten",
+                               "Nachvollziehbarer Datenfluss von Eingabe bis Ausgabe",
+                               "Fehlerbehandlung vor der Verarbeitung"),
+                    "hints": ("Beginne bei der Eingabe.", "Benutze die sichtbaren Komponenten als Orientierung.",
+                              "Trenne Prüfung, Verarbeitung und Ausgabe."),
+                    "source": {"repo": repo, "commit": head, "path": first},
+                })
         return {"updated": meta.get("pushed_at"), "languages": languages, "topics": topics,
                 "difficulty": 3 if len(paths) > 400 else 2 if len(paths) > 40 else 1,
-                "components": components, "technologies": technologies, "paths": paths[:80],
+                "components": components, "component_details": component_details, "technologies": technologies, "paths": paths[:80],
                 "commit": head, "truncated": bool(tree.get("truncated")),
                 "exercises": exercises}

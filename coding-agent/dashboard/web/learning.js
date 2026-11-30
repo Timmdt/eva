@@ -1,8 +1,9 @@
 "use strict";
 
 (() => {
-  const sections = ["overview", "practice", "skills", "explorer", "goals"];
+  const sections = ["overview", "paths", "practice", "skills", "explorer", "goals"];
   const codeModes = new Set(["fix", "build", "refactor", "boss"]);
+  const writtenModes = new Set(["explain", "architect"]);
   const dateFormat = new Intl.DateTimeFormat("de-DE", {day: "numeric", month: "short", timeZone: "UTC"});
   const tokens = /(#.*|\/\/.*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\b(?:return|def|function|class|static|int|let|const|var|while|for|foreach|if|else|import|from|new|public|raise|in|of|as|pass|True|False|true|false|null|None)\b|\b\d+(?:\.\d+)?\b)/g;
   const drafts = new Map();
@@ -15,11 +16,18 @@
   let repoRequest = 0;
   let missionRequest = 0;
   let poll = null;
+  let libraryLimit = 18;
 
   const formatDate = value => value ? dateFormat.format(new Date(value)) : "";
   const empty = text => node("p", text, "empty");
   const names = (type, key) => learning?.[type]?.[key] || key;
   const put = (id, text) => { $(id).textContent = text; };
+  const preferredLanguage = () => Object.keys(learning.languages).reduce((first, language) =>
+    learning.goals.weights[language] > learning.goals.weights[first] ? language : first, "python");
+
+  function canStart(item) {
+    return item.mode === "example" || item.level <= learning.paths[item.language].level;
+  }
 
   function show(section) {
     current = section;
@@ -60,10 +68,15 @@
 
   function renderOverview() {
     const {progress, goals, daily, history} = learning;
-    put("learn-level", "Level " + progress.level);
+    put("learn-level", "RPG-Level " + progress.level);
     put("learn-xp", progress.xp + " XP");
-    put("learn-daily-copy", (progress.today ? "Bestanden" : goals.duration + " Min. eingeplant")
-      + (goals.repo ? " · " + goals.repo : ""));
+    const language = preferredLanguage();
+    const path = learning.paths[language];
+    put("learn-current-path", names("languages", language) + " · Stufe " + path.level + " · " + path.stages[path.level].title);
+    put("learn-daily-copy", progress.today ? "Bestanden" : (path.level === 0 && !daily ? "Erster Schritt · Eine Variable ändern" : "Nächste passende Übung") + " · " + goals.duration + " Min. geplant");
+    const boss = $("learn-start-boss");
+    boss.disabled = !learning.curriculum.some(item => item.mode === "boss" && canStart(item) && goals.weights[item.language]);
+    boss.title = boss.disabled ? "Bosskämpfe werden in späteren Kompetenzstufen freigeschaltet." : "";
     put("learn-start-daily", daily ? "Tagesmission öffnen" : "Tagesmission starten");
     put("learn-completed", progress.completed + " bestanden");
     $("learn-quests").replaceChildren(stat("Heute · Tagesmission", progress.today, 1),
@@ -95,6 +108,42 @@
       [empty("Deine begonnenen Missionen erscheinen hier.")]));
   }
 
+  function renderPath() {
+    const language = $("learn-path-language").value || preferredLanguage();
+    const path = learning.paths[language];
+    put("learn-path-summary", names("languages", language) + " · Kompetenzstufe " + path.level
+      + " · " + path.passed + " / " + path.attempts + " Übungen bestanden");
+    const verified = new Set(path.stages.flatMap(stage => stage.units).filter(unit => unit.verified).map(unit => unit.id));
+    const transferable = new Set();
+    for (const [other, result] of Object.entries(learning.paths)) {
+      if (other !== language) {
+        for (const unit of result.stages.flatMap(stage => stage.units)) {
+          if (unit.verified && !verified.has(unit.id)) transferable.add(unit.label);
+        }
+      }
+    }
+    $("learn-transfer").hidden = !transferable.size;
+    put("learn-transfer", transferable.size ? "Das kennst du aus einer anderen Sprache · " + [...transferable].slice(0, 4).join(", ") : "");
+    $("learn-stages").replaceChildren(...path.stages.map(stage => {
+      const item = node("li", undefined, stage.level === path.level ? "current" : "");
+      const verifiedCount = stage.units.filter(unit => unit.verified).length;
+      const heading = node("div", undefined, "learn-stage-heading");
+      heading.append(node("strong", "Stufe " + stage.level + " · " + stage.title),
+        node("span", stage.locked ? "Gesperrt" : verifiedCount + " / " + stage.units.length + " nachgewiesen", "muted"));
+      item.append(heading);
+      const units = node("ul");
+      for (const unit of stage.units) {
+        const row = node("li", unit.label + (unit.verified ? " · nachgewiesen" : ""), unit.verified ? "verified" : "");
+        units.append(row);
+      }
+      item.append(units);
+      if (stage.level === path.level && !path.complete) {
+        item.append(button("Auf dieser Stufe üben", () => startMission({kind: "extra", language, stage: stage.level})));
+      }
+      return item;
+    }));
+  }
+
   function renderSkills() {
     const tree = $("learn-skill-grid");
     tree.replaceChildren();
@@ -108,7 +157,7 @@
         const skill = observed.find(item => item.topic === topic);
         const row = node("div", undefined, "learn-topic");
         row.append(stat(names("topics", topic), skill?.mastery || 0, 100, (skill?.mastery || 0) + " %"));
-        if (skill) row.append(node("small", skill.due <= new Date().toISOString().slice(0, 10)
+        if (skill) row.append(node("small", skill.due <= learning.day
           ? "Wiederholung fällig" : "Wiederholen am " + formatDate(skill.due), "muted"));
         panel.append(row);
       }
@@ -140,15 +189,26 @@
   }
 
   function cards(missions, prefix, target) {
+    const preferred = preferredLanguage();
     const list = missions.filter(item => ["language", "topic", "mode", "difficulty"].every(field => {
       const filter = $("learn-" + prefix + "-" + field).value;
       return !filter || String(item[field]) === filter;
-    }));
-    $(target).replaceChildren(...(list.length ? list.map(item => rowButton(item.title,
-      [names("languages", item.language), names("topics", item.topic), names("modes", item.mode),
-        names("difficulties", item.difficulty), item.minutes + " Min."].join(" · "),
-      () => startMission({kind: item.mode === "boss" ? "boss" : "extra", key: item.key}))) :
-      [empty("Keine passenden Missionen.")]));
+    })).sort((a, b) => Number(canStart(b)) - Number(canStart(a))
+      || Number(b.language === preferred) - Number(a.language === preferred) || a.level - b.level);
+    const visible = prefix === "library" ? list.slice(0, libraryLimit) : list;
+    if (prefix === "library") {
+      put("learn-library-count", visible.length + " von " + list.length + " Übungen");
+      $("learn-more").hidden = visible.length === list.length;
+    }
+    $(target).replaceChildren(...(list.length ? visible.map(item => {
+      const unlocked = canStart(item);
+      const control = rowButton(item.title,
+        [names("languages", item.language), "Stufe " + item.level, names("modes", item.mode),
+          unlocked ? item.minutes + " Min." : "Voraussetzungen im Lernpfad"].join(" · "),
+        () => startMission({kind: item.mode === "boss" ? "boss" : "extra", key: item.key}));
+      control.disabled = !unlocked;
+      return control;
+    }) : [empty("Keine passenden Missionen.")]));
   }
 
   function updateWeight() {
@@ -188,15 +248,17 @@
       options($("learn-goal-difficulty"), [["0", "Adaptiv"], ...Object.entries(learning.difficulties)]);
       $("learn-goal-difficulty").value = goals.difficulty;
       $("learn-goal-duration").value = goals.duration;
+      $("learn-goal-timezone").value = goals.timezone;
       choices("learn-goal-topics", learning.topics, goals.topics, "topics");
-      choices("learn-goal-modes", Object.fromEntries(Object.entries(learning.modes).filter(([mode]) => codeModes.has(mode))),
+      choices("learn-goal-modes", Object.fromEntries(Object.entries(learning.modes).filter(([mode]) => codeModes.has(mode) || writtenModes.has(mode))),
         goals.modes, "modes");
     }
-    const repo = $("learn-goal-repo");
-    const previous = form.dataset.dirty ? repo.value : goals.repo;
-    options(repo, (library?.repositories || []).filter(item => item.enabled).map(item => [item.repo, item.name]),
-      "Abwechslungsreich");
-    if ([...repo.options].some(item => item.value === previous)) repo.value = previous;
+    const choicesBefore = [...form.querySelectorAll('input[name="repos"]:checked')].map(item => item.value);
+    const repositoryChoices = Object.fromEntries((library?.repositories || []).filter(item => item.enabled)
+      .map(item => [item.repo, item.name]));
+    choices("learn-goal-repos", repositoryChoices,
+      form.dataset.dirty && form.querySelector('input[name="repos"]') ? choicesBefore : goals.repos, "repos");
+    if (!Object.keys(repositoryChoices).length) $("learn-goal-repos").append(empty("Aktiviere Lernquellen im GitHub Explorer."));
     updateWeight();
   }
 
@@ -207,6 +269,8 @@
     learning = data;
     renderOverview();
     renderSkills();
+    options($("learn-path-language"), Object.entries(learning.languages));
+    renderPath();
     renderGoals();
     for (const prefix of ["library", "explorer"]) filters(prefix);
     cards(learning.curriculum, "library", "learn-library-list");
@@ -262,8 +326,12 @@
       if (understood.length) progress.append(node("p", "Bearbeitet · " + understood.join(", "), "muted learn-repo-gap"));
       if (open.length) progress.append(node("p", "Offen · " + open.map(key => names("topics", key)).join(", "), "muted learn-repo-gap"));
       if (repo.truncated) progress.append(node("p", "GitHub hat für dieses große Repository nur einen Teil der Struktur geliefert.", "muted learn-repo-gap"));
-      $("learn-repo-components").replaceChildren(node("p", repo.components.join(" · "), "learn-inline"),
-        node("pre", repo.paths.join("\n")));
+      const structure = node("ul", undefined, "learn-criteria");
+      for (const component of repo.component_details || []) {
+        structure.append(node("li", component.name + " · " + component.files + " Dateien"
+          + (component.difficulty ? " · " + names("difficulties", component.difficulty) : "")));
+      }
+      $("learn-repo-components").replaceChildren(structure, node("pre", repo.paths.join("\n")));
     } else $("learn-repo-components").replaceChildren();
     const missions = library.missions.filter(item => item.source.repo === repo?.repo);
     $("learn-explorer-filters").hidden = !missions.length;
@@ -309,7 +377,7 @@
   }
 
   function saveDraft() {
-    if (mission && codeModes.has(mission.mode)) drafts.set(mission.id, $("learn-code").value);
+    if (mission) drafts.set(mission.id, $(codeModes.has(mission.mode) ? "learn-code" : "learn-writing").value);
   }
 
   async function openMission(id) {
@@ -322,8 +390,8 @@
     $("learn-library").hidden = true;
     $("learn-workspace").hidden = false;
     put("learn-mission-title", mission.title);
-    put("learn-mission-meta", [names("languages", mission.language), names("topics", mission.topic), names("modes", mission.mode),
-      names("difficulties", mission.difficulty), mission.minutes + " Min."].join(" · "));
+    put("learn-mission-meta", [names("languages", mission.language), "Stufe " + mission.level, names("modes", mission.mode),
+      mission.independent ? "Selbstständig" : "", mission.minutes + " Min."].filter(Boolean).join(" · "));
     put("learn-mission-prompt", mission.prompt);
     const link = $("learn-mission-source");
     link.hidden = !mission.source;
@@ -334,21 +402,45 @@
       link.textContent = repo + " · " + path + " · " + commit.slice(0, 7);
     } else link.removeAttribute("href");
     const coding = codeModes.has(mission.mode);
+    const writing = writtenModes.has(mission.mode);
     const sample = coding ? mission.example : mission.starter;
     $("learn-example").hidden = !sample;
     $("learn-sample").replaceChildren(highlightedCode(sample || ""));
-    put("learn-explanation", mission.explanation || "");
-    $("learn-explanation").hidden = !mission.explanation;
-    $("learn-change-title").hidden = !coding;
+    put("learn-explanation", mission.independent ? "" : mission.explanation || "");
+    $("learn-explanation").hidden = mission.independent || !mission.explanation;
+    $("learn-change-title").hidden = !coding && !writing;
+    put("learn-change-title", writing ? "Deine Erklärung" : "Deine Änderung");
     $("learn-practice-example").hidden = !mission.practice_key;
-    $("learn-answer-form").hidden = $("learn-mentor").hidden = !coding;
+    $("learn-answer-form").hidden = $("learn-mentor").hidden = !coding && !writing;
+    $("learn-code-field").hidden = !coding;
+    $("learn-writing-field").hidden = !writing;
+    $("learn-compare").hidden = !coding;
+    $("learn-diff").hidden = true;
+    put("learn-compare", "Änderungen zeigen");
+    const criteria = $("learn-criteria");
+    criteria.replaceChildren(...mission.criteria.map(item => node("li", item)));
+    criteria.hidden = !mission.criteria.length;
+    const files = Object.entries(mission.files || {});
+    $("learn-files").hidden = !files.length;
+    $("learn-files").open = false;
+    $("learn-file-list").replaceChildren(...files.flatMap(([filename, file]) =>
+      [node("strong", filename), node("pre", file, "learn-sample")]));
     options($("learn-mission-language"), Object.entries(learning?.languages || {}));
     $("learn-mission-language").value = mission.language;
     $("learn-language-switch").hidden = Boolean(mission.source);
     const draft = drafts.get(mission.id);
-    $("learn-code").value = draft ?? (coding ? mission.starter : "");
+    $("learn-code").value = coding ? draft ?? mission.starter : "";
+    $("learn-writing").value = writing ? draft || "" : "";
+    put("learn-submit", writing ? "Erklärung prüfen" : "Code testen");
     $("learn-submit").disabled = Boolean(mission.passed);
-    $("learn-mentor-feedback").replaceChildren();
+    $("learn-hint-code").hidden = true;
+    $("learn-mentor-feedback").replaceChildren(...(mission.help_level >= 3
+      ? [node("li", "Du kannst danach eine ähnliche Aufgabe selbstständig lösen.")] : []));
+    for (const control of document.querySelectorAll("[data-learn-hint]")) {
+      control.setAttribute("aria-pressed", String(control.dataset.learnHint === "0"));
+      control.hidden = control.dataset.learnHint === "4" && !mission.has_solution;
+    }
+    $("learn-adaptive-hint").hidden = !coding;
     $("learn-result").hidden = true;
     if (mission.result) renderResult(mission.result);
     renderHighlight();
@@ -361,6 +453,16 @@
     put("learn-result-title", (result.passed ? "Bestanden" : "Noch nicht bestanden") + " · " + details
       + (result.earned ? " · +" + result.earned + " XP" : ""));
     $("learn-result-feedback").replaceChildren(...result.feedback.map(line => node("li", line)));
+    const criteria = $("learn-result-criteria");
+    criteria.replaceChildren(...(result.criteria || []).map(item =>
+      node("li", (item.met ? "Erfüllt · " : "Noch offen · ") + item.label)));
+    criteria.hidden = !result.criteria?.length;
+    put("learn-followup-question", result.question || "");
+    $("learn-followup-question").hidden = !result.question;
+    const next = $("learn-followup");
+    next.dataset.key = result.followup || "";
+    next.hidden = !result.followup;
+    next.textContent = result.passed ? "Ähnliche Aufgabe selbst lösen" : "Kleinere Zwischenaufgabe öffnen";
     $("learn-output-wrapper").hidden = !result.output;
     put("learn-output", result.output || "");
     target.classList.toggle("passed", Boolean(result.passed));
@@ -373,7 +475,32 @@
     if (!mission) return;
     const id = mission.id;
     const result = await api("/api/learning/mentor", {id, ...config});
-    if (mission?.id === id) $("learn-mentor-feedback").replaceChildren(...result.feedback.map(line => node("li", line)));
+    if (mission?.id !== id) return;
+    $("learn-mentor-feedback").replaceChildren(...result.feedback.map(line => node("li", line)));
+    $("learn-hint-code").hidden = !result.code;
+    $("learn-hint-code").replaceChildren(highlightedCode(result.code || ""));
+    if (result.level !== undefined) {
+      for (const control of document.querySelectorAll("[data-learn-hint]")) {
+        control.setAttribute("aria-pressed", String(Number(control.dataset.learnHint) === result.level));
+      }
+    }
+  }
+
+  function compareCode() {
+    const before = mission.starter.split("\n");
+    const after = $("learn-code").value.split("\n");
+    let start = 0;
+    let end = 0;
+    while (start < Math.min(before.length, after.length) && before[start] === after[start]) start += 1;
+    while (end < Math.min(before.length, after.length) - start && before.at(-1 - end) === after.at(-1 - end)) end += 1;
+    const changes = $("learn-diff");
+    changes.replaceChildren();
+    const rows = [
+      ...before.slice(start, before.length - end).map(line => ["– ", line, "learn-removed"]),
+      ...after.slice(start, after.length - end).map(line => ["+ ", line, "learn-added"]),
+    ];
+    if (!rows.length) changes.textContent = "Der Code entspricht der Vorlage.";
+    for (const [prefix, line, style] of rows) changes.append(node("span", prefix + line + "\n", style));
   }
 
   for (const button of document.querySelectorAll("[data-learn-tab]")) {
@@ -389,9 +516,25 @@
     });
   }
   for (const field of ["language", "topic", "mode", "difficulty"]) {
-    $("learn-library-" + field).addEventListener("change", () => cards(learning.curriculum, "library", "learn-library-list"));
+    $("learn-library-" + field).addEventListener("change", () => {
+      libraryLimit = 18;
+      cards(learning.curriculum, "library", "learn-library-list");
+    });
     $("learn-explorer-" + field).addEventListener("change", renderRepositories);
   }
+  $("learn-path-language").addEventListener("change", renderPath);
+  $("learn-more").addEventListener("click", () => {
+    libraryLimit += 18;
+    cards(learning.curriculum, "library", "learn-library-list");
+  });
+  $("learn-followup").addEventListener("click", event => startMission({kind: "extra", key: event.currentTarget.dataset.key})
+    .catch(showError));
+  $("learn-compare").addEventListener("click", () => {
+    const diff = $("learn-diff");
+    diff.hidden = !diff.hidden;
+    put("learn-compare", diff.hidden ? "Änderungen zeigen" : "Änderungen ausblenden");
+    if (!diff.hidden) compareCode();
+  });
   $("learn-close-mission").addEventListener("click", () => {
     saveDraft();
     mission = null;
@@ -413,7 +556,10 @@
       showError(error);
     });
   });
-  $("learn-code").addEventListener("input", renderHighlight);
+  $("learn-code").addEventListener("input", () => {
+    renderHighlight();
+    if (!$("learn-diff").hidden) compareCode();
+  });
   $("learn-code").addEventListener("scroll", syncEditorScroll);
   $("learn-code").addEventListener("keydown", event => {
     const input = event.currentTarget;
@@ -426,13 +572,14 @@
   });
   $("learn-answer-form").addEventListener("submit", async event => {
     event.preventDefault();
-    if (!mission || !codeModes.has(mission.mode)) return;
+    if (!mission || (!codeModes.has(mission.mode) && !writtenModes.has(mission.mode))) return;
     const id = mission.id;
+    const writing = writtenModes.has(mission.mode);
     const control = $("learn-submit");
     control.disabled = true;
     control.textContent = "Prüfung läuft …";
     try {
-      const result = await api("/api/learning/submit", {id, answer: $("learn-code").value});
+      const result = await api("/api/learning/submit", {id, answer: $(writing ? "learn-writing" : "learn-code").value});
       if (mission?.id === id) {
         mission.passed = result.passed;
         renderResult(result);
@@ -440,7 +587,7 @@
       await refresh();
     } catch (error) { showError(error); }
     finally {
-      control.textContent = "Code testen";
+      control.textContent = writtenModes.has(mission?.mode) ? "Erklärung prüfen" : "Code testen";
       control.disabled = Boolean(mission?.passed);
     }
   });
@@ -451,7 +598,10 @@
     const control = event.currentTarget;
     control.disabled = true;
     try {
-      await hint({adaptive: true, draft: $("learn-code").value.slice(0, 2400)});
+      const editor = $("learn-code");
+      const start = editor.value.lastIndexOf("\n", Math.max(0, editor.selectionStart - 1)) + 1;
+      const line = editor.value.slice(start).split("\n", 1)[0].slice(0, 300);
+      await hint({adaptive: true, draft: editor.value.slice(0, 2400), line});
     }
     catch (error) { showError(error); }
     finally { control.disabled = false; }
@@ -489,7 +639,7 @@
     const weights = Object.fromEntries(Object.keys(learning.languages).map(language => [language, Number(data.get(language))]));
     try {
       await api("/api/learning/goals", {weights, topics: data.getAll("topics"), modes: data.getAll("modes"),
-        repo: $("learn-goal-repo").value, duration: Number($("learn-goal-duration").value),
+        repos: data.getAll("repos"), timezone: $("learn-goal-timezone").value, duration: Number($("learn-goal-duration").value),
         difficulty: Number($("learn-goal-difficulty").value)});
       delete form.dataset.dirty;
       notice("Lernziele gespeichert.");
@@ -512,6 +662,7 @@
     $("learn-workspace").hidden = true;
     $("learn-library").hidden = false;
     $("learn-code").value = "";
+    $("learn-writing").value = "";
     for (const id of ["learn-sample", "learn-highlight", "learn-mentor-feedback", "learn-result-feedback",
       "learn-output", "learn-repo-list", "learn-repo-components", "learn-repo-missions", "learn-history"]) $(id).replaceChildren();
     show("overview");

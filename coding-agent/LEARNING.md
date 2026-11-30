@@ -1,14 +1,16 @@
-# EVA Learning Hub
+# EVA Learning Hub 2.0
 
-Öffne in der EVA-Zentrale **Lernen**. Die **Daily Challenge** steht pro UTC-Kalendertag einmal bereit. Zusätzliche Missionen kannst du aus der Bibliothek oder dem GitHub Explorer öffnen. Python, JavaScript, PHP und Java teilen sich einen Fortschritt mit XP, Level, Quests und Achievements. Die Skill Trees zeigen den Stand pro Sprache und Thema. Nach einem Fehlversuch wird das Thema früher eingeplant. Nach mehreren Erfolgen wächst das Wiederholungsintervall.
+Öffne in der EVA-Zentrale **Lernen**. Ein neuer Lernpfad beginnt mit Python auf Kompetenzstufe 0. Die erste Mission zeigt, wie eine Variable einen Wert speichert. Danach änderst du eine Zeile, prüfst sie und löst eine ähnliche Aufgabe selbst. Unter **Lernpfade** siehst du die jeweils eigene Stufe für Python, JavaScript, PHP und Java. RPG-Level, XP, Quests und Achievements erfassen den gemeinsamen spielerischen Fortschritt. Bereits gespeicherte Missionen, Bewertungen und XP bleiben erhalten.
 
-Unter **Meine Lernziele** legst du 5, 10, 15 oder 30 Minuten, bevorzugte Themen und Lernmodi fest. Die Sprachgewichte müssen zusammen 100 % ergeben. Ein Gewicht von null schließt die Sprache aus der automatischen Auswahl aus. Die Bibliothek bleibt frei nutzbar. Die adaptive Stufe berücksichtigt bisherigen Fortschritt, fällige Wiederholungen und jüngere Missionen. Die Tagesdauer begrenzt die geschätzte Missionsdauer der Planung.
+Unter **Lernziele** wählst du 5, 10, 15, 20 oder 30 Minuten, bevorzugte Themen und Modi, eine oder mehrere Lernquellen und die Zeitzone. Eine Tagesmission wird pro Datum in der gewählten Zeitzone vergeben. Standard ist `Europe/Berlin`. Die Sprachgewichte müssen zusammen 100 % ergeben. Ein Gewicht von null schließt die Sprache aus der automatischen Auswahl aus. Manuell kannst du jede Sprache üben.
+
+Kompetenzstufen gehen von 0 bis 10. Eine Stufe wird durch selbstständig bestandene Aufgaben zu den erforderlichen Konzepten abgeschlossen. Eine Teillösung oder Musterlösung macht den aktuellen Versuch zu einer geführten Übung. Für den Nachweis steht anschließend eine ähnliche Aufgabe bereit. Ein bereits aufgedeckter Lösungsweg zählt auch beim Neuanlegen derselben Übung als geführt. XP werden auch für geführte Erfolge vergeben. Nach einem Fehlversuch wird das Thema früher eingeplant. Nach mehreren Erfolgen wächst das Wiederholungsintervall.
 
 ## Lernmodi
 
-- **Codebeispiele** zeigen eine kleine Funktion mit Erklärung. Über **Ähnliche Übung starten** wechselst du zu einer passenden Änderung am Code.
-- **Code erweitern**, **Fehler beheben**, **Code vereinfachen** und **Bosskampf** beginnen mit vorhandenem Code. Die Abgabe besteht aus deinem geänderten Code. Die Tests prüfen das Verhalten im Lerncontainer. Die Tagesmission wählt aus diesen Übungsarten.
-- Hinweise gibt es in drei Stufen. **Hinweis zu meinem Code** nutzt Qwen 4B auf dem lokalen Coding-Ollama mit deaktivierter Cloud-Anbindung. In SQLite landen Testergebnis, Feedback und Lernfortschritt. Der Editor hält laufende Entwürfe im geöffneten Browser-Tab.
+- **Code erweitern**, **Debug**, **Refactor** und **Bosskampf** werden im Lerncontainer anhand von Testfällen geprüft. Die Ausgabe unterscheidet Syntaxfehler, falsche Rückgabewerte und Laufzeitfehler. Der Editor zeigt die Änderungen zur Vorlage und kann eine markierte Codezeile an den Mentor übergeben.
+- **Explain** und **Architect** erwarten eine kurze Erklärung. Die Kriterien stehen vor dem Eingabefeld. Der lokale Mentor muss zu erfüllten Kriterien Text aus deiner Erklärung belegen. Unsicherheit führt zu Rückmeldung und einer gezielten Frage. Standardmäßig bevorzugt die Tagesmission praktische Codeübungen.
+- Die Hilfestufen reichen von der reinen Aufgabe über einen Hinweis, ein anderes Beispiel und eine Teillösung bis zur Musterlösung. **Hinweis zu meinem Code** nutzt Qwen 4B auf dem lokalen Coding-Ollama mit deaktivierter Cloud-Anbindung. In SQLite landen Testergebnis, Feedback und Lernfortschritt. Der Editor hält laufende Entwürfe im geöffneten Browser-Tab.
 - XP und Fertigkeitsfortschritt werden für eine bestandene Übung höchstens einmal am selben Tag verbucht.
 
 ## GitHub Explorer
@@ -17,7 +19,7 @@ Das öffentliche EVA-Repository steht als Quelle zur Auswahl. Unter **Einstellun
 
 Die Synchronisierung erkennt Kontorepositories, liest Metadaten und untersucht aktive Quellen regelmäßig. **Synchronisieren** startet einen manuellen Lauf. Projektstruktur, Technologien und Themen werden aus Dateinamen und Verzeichnissen abgeleitet. Aufgaben verlinken auf den konkreten Commit und die ursprüngliche Datei. Für große Repositories wird eine begrenzte Stichprobe kleiner Dateien verwendet. [GitHub-Dokumentation zu Repository-Zugriff und Leserechten](https://docs.github.com/en/rest/repos/repos#list-repositories-for-the-authenticated-user) · [GitHub-Dokumentation zu Git-Bäumen](https://docs.github.com/en/rest/git/trees)
 
-Aus einfachen überprüfbaren Funktionen entstehen Codebeispiele und kleine Änderungen am Code. Umfangreichere bereinigte Ausschnitte und die Ordnerstruktur werden als Beispiele angezeigt. Der Extraktor ersetzt Freitextliterale und Bezeichner in strukturellen Ausschnitten und lässt sensible Dateien aus. Geprüft wird mit eigens erstellten Übungen und Testfällen. Die GitHub-Quellen werden lesend geöffnet. Für Projekte ohne geeignete Ausschnitte steht die lokale Übungsbibliothek zur Verfügung.
+Aus geeigneten überprüfbaren Funktionen entstehen Codebeispiele und kleine Änderungen. Die EVA-Übung auf Stufe 0 schützt das Systemtest-Modul vor einem fehlenden Eingabewert. Spätere Aufgaben ergänzen einen Befehl, erklären seinen Datenfluss oder planen die Verantwortlichkeiten von Komponenten. Der Extraktor ersetzt Freitextliterale und Bezeichner in strukturellen Ausschnitten und lässt sensible Dateien aus. Die GitHub-Quellen werden lesend geöffnet. Die Komponentenstufe ist eine Schätzung anhand der sichtbaren Struktur. Für Projekte ohne geeignete Ausschnitte steht der lokale Lernpfad zur Verfügung.
 
 ## Lokale Codeausführung
 
@@ -33,3 +35,7 @@ OLLAMA_HOST=127.0.0.1:11435 ollama pull qwen3:4b-instruct-2507-q4_K_M
 ```
 
 Fehlt das Lern-Image, kann Python den vorhandenen isolierten Coding-Worker verwenden. Bei fehlender Isolation meldet der Hub die Code-Prüfung als nicht verfügbar.
+
+## Umfang der Übungen
+
+Die Starter, Kriterien und Tests sind lokal gepflegt. Fortgeschrittene Übungen zu HTTP und Datenbanken verwenden kleine Modelle von Schnittstellen und parametrisierte Abfragen. Datei- und Mehrmodulaufgaben arbeiten mit künstlichen Übungsdateien. Ein interaktiver Step-Debugger und die automatische Ausführung beliebiger Repository-Teile gehören zu den offenen Erweiterungen. Freitextbewertungen sind Mentorrückmeldungen. Programmierlösungen werden anhand der Testfälle im Container bewertet.
