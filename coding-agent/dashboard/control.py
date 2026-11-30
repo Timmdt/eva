@@ -27,6 +27,7 @@ from .learning import Learning
 from .repositories import Repositories, branch_name, repository_name
 
 SYSTEMCTL = ["/usr/bin/systemctl", "--user", "--no-pager"]
+DASHBOARD_UNIT = "coding-agent-dashboard.service"
 TIMER = "coding-agent-worker.timer"
 MANUAL_UNIT = "coding-agent-dashboard-run.service"
 ESTIMATES = {"small": (5, 15), "medium": (15, 45), "large": (40, 90)}
@@ -78,6 +79,7 @@ class Dashboard:
         self.secure = origin.startswith("https://")
         self.queue = Queue(self.state)
         self.code = access_code(self.state)
+        self.instance_id = secrets.token_hex(8)
         self.sessions = {}
         self.login_attempts = deque()
         self.auth_lock = Lock()
@@ -154,6 +156,19 @@ class Dashboard:
             raise ValueError("Der Nachtbetrieb erwartet einen Ein/Aus-Wert.")
         command([*SYSTEMCTL, "enable" if enabled else "disable", "--now", TIMER], seconds=15)
         return {"enabled": self.timer_active()}
+
+    def restart(self):
+        # A separate timer lets this service send the response before systemd stops it.
+        try:
+            command([
+                "/usr/bin/systemd-run", "--user", "--quiet", "--collect",
+                f"--unit={DASHBOARD_UNIT.removesuffix('.service')}-restart", "--on-active=2s",
+                "--timer-property=AccuracySec=100ms", "--timer-property=RemainAfterElapse=no",
+                *SYSTEMCTL, "--no-block", "restart", DASHBOARD_UNIT,
+            ], seconds=5)
+        except Failure as exc:
+            raise Failure("Der Neustart konnte nicht eingeplant werden. Prüfe, ob er bereits läuft.") from exc
+        return {"instance": self.instance_id}
 
     def save_settings(self, changes):
         with self.config_lock:

@@ -22,6 +22,7 @@
       <div class="brand"><span class="logo" aria-hidden="true">e.</span><span>EVA <small>Zentrale</small></span></div>
       <h1>Mit EVA verbinden</h1>
       <p>Gib den Zugangscode für deine private Zentrale ein.</p>
+      <p id="login-restart-status" class="notice" role="status" hidden></p>
       <form id="login-form" class="form">
         <label for="access-code">Dashboard-Zugangscode</label>
         <input id="access-code" type="password" required autocomplete="current-password">
@@ -484,9 +485,16 @@
       </section>
 
       <section id="tab-settings" hidden>
-        <header class="intro"><div><h1>Einstellungen</h1><p>Plane den Nachtbetrieb und lege die Prüfungen deiner Projekte fest.</p></div></header>
+        <header class="intro"><div><h1>Einstellungen</h1><p>Verwalte den Nachtbetrieb, deine Projekte und das Dashboard.</p></div></header>
         <div class="layout settings-layout">
           <div class="stack">
+            <section class="panel" aria-labelledby="dashboard-service-title">
+              <h2 id="dashboard-service-title">Dashboard</h2>
+              <div class="form">
+                <p id="dashboard-restart-description" class="muted">Nach dem Neustart meldest du dich erneut an.</p>
+                <button class="button secondary" id="dashboard-restart" type="button" aria-describedby="dashboard-restart-description">Dashboard neu starten</button>
+              </div>
+            </section>
             <section class="panel" aria-labelledby="night-title">
               <header class="panel-top"><h2 id="night-title">Nachtbetrieb</h2><label class="checkbox"><input type="checkbox" id="timer-toggle"> Aktiv</label></header>
               <form id="schedule-form" class="form">
