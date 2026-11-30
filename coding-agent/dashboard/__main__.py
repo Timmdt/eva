@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import sys
+from threading import Event, Thread
 import urllib.error
 import urllib.parse
 
@@ -17,10 +18,12 @@ from .control import Dashboard, number, required_text
 
 ASSETS = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8",
           "style.css": "text/css; charset=utf-8", "repositories.js": "text/javascript; charset=utf-8",
-          "voice.js": "text/javascript; charset=utf-8", "ideas.js": "text/javascript; charset=utf-8"}
+          "voice.js": "text/javascript; charset=utf-8", "ideas.js": "text/javascript; charset=utf-8",
+          "learning.js": "text/javascript; charset=utf-8", "learning.css": "text/css; charset=utf-8"}
 PUBLIC = Path(__file__).resolve().parent / "web"
 COOKIE = "eva_dashboard"
 JOB_URL = re.compile(r"/api/jobs/([1-9][0-9]{0,9})(?:/files/([a-zA-Z0-9.-]+))?")
+MISSION_URL = re.compile(r"/api/learning/missions/([1-9][0-9]{0,9})")
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 
@@ -146,6 +149,12 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, self.app.ideas.state(
                 query.get("repo", [None])[0], unassigned=query.get("unassigned") == ["1"],
             ))
+        elif path == "/api/learning":
+            self.respond(200, self.app.learning.state())
+        elif path == "/api/learning/repositories":
+            self.respond(200, self.app.learning.library())
+        elif match := MISSION_URL.fullmatch(path):
+            self.respond(200, self.app.learning.mission(int(match[1])))
         elif path == "/api/repository":
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, max_num_fields=6)
             self.respond(200, self.app.repositories.view(query.get("repo", [""])[0],
@@ -208,6 +217,18 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, self.app.ideas.update(data))
         elif path == "/api/ideas/scan":
             self.respond(202, self.app.ideas.start())
+        elif path == "/api/learning/goals":
+            self.respond(200, self.app.learning.save_goals(data))
+        elif path == "/api/learning/missions":
+            self.respond(201, self.app.learning.start(data))
+        elif path == "/api/learning/submit":
+            self.respond(200, self.app.learning.submit(data))
+        elif path == "/api/learning/mentor":
+            self.respond(200, self.app.learning.mentor(data))
+        elif path == "/api/learning/repositories":
+            self.respond(200, self.app.learning.sources.toggle(data))
+        elif path == "/api/learning/sync":
+            self.respond(202, self.app.learning.sources.start())
         elif path == "/api/runtime":
             self.respond(200, self.app.set_runtime(data))
         elif path == "/api/chat":
@@ -261,6 +282,11 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
+def sync_learning_sources(sources, stop):
+    while not stop.wait(3600):
+        sources.start(periodic=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Private EVA Coding-Dashboard")
     parser.add_argument("--host", default=os.getenv("EVA_DASHBOARD_BIND", "127.0.0.1"))
@@ -284,8 +310,14 @@ def main():
     settings = load(args.config, args.state)
     with Server((args.host, args.port), Handler) as server:
         server.app = Dashboard(settings, args.origin)
+        stop = Event()
+        Thread(target=sync_learning_sources, args=(server.app.learning.sources, stop),
+               name="eva-learning-schedule", daemon=True).start()
         print(f"EVA Dashboard bereit unter {args.origin}", flush=True)
-        server.serve_forever()
+        try:
+            server.serve_forever()
+        finally:
+            stop.set()
 
 
 if __name__ == "__main__":

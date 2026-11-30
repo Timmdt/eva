@@ -28,6 +28,10 @@ Die Projektübersicht zeigt die Ideen und den Fortschritt pro Repository. Öffne
 
 Das Board speichert eigene Ideen, KI-Vorschläge, Notizen und Status in der lokalen SQLite-Datenbank. Verschiebe Einträge zwischen **Ideen**, **In Arbeit** und **Fertig**. Der erste Abschluss einer Idee bringt 25 XP, 100 XP ergeben ein Level. Aus Ideen lassen sich Auftragsentwürfe öffnen.
 
+## Lernen
+
+Unter **Lernen** findest du die Tagesmission, den Editor, den Skill Tree und den GitHub Explorer. Lernziele, XP und Missionsverlauf werden gemeinsam in der EVA-Zentrale gespeichert. [Anleitung zum Learning Hub](LEARNING.md)
+
 ## EVA und Einstellungen
 
 Der Chat verwendet dieselbe EVA-Bridge und Sprachausgabe wie die Voice Debug Page. Die Antwort erscheint fortlaufend als Text und wird über den Browser vorgelesen. In der Oberfläche lässt sich die Stimme stummschalten und in der Lautstärke regeln. Die Nachrichten bleiben in der lokalen SQLite-Datenbank. Eine gemeinsame Sperre hält EVA-Chat und Coding-Lauf zeitlich getrennt.

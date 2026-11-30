@@ -23,6 +23,7 @@ from orchestrator.repository import GIT, GIT_ENV, load_issue
 from orchestrator.runner import write_json
 from orchestrator.settings import LOCAL_REPO, ROOT, SMOKE_REPO, load
 from .ideas import Ideas
+from .learning import Learning
 from .repositories import Repositories, branch_name, repository_name
 
 SYSTEMCTL = ["/usr/bin/systemctl", "--user", "--no-pager"]
@@ -86,6 +87,7 @@ class Dashboard:
         self.overlay_file = self.state / "dashboard-settings.json"
         self.repositories = Repositories(self)
         self.ideas = Ideas(self)
+        self.learning = Learning(self)
         with self.queue.connect() as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS dashboard_chat (
