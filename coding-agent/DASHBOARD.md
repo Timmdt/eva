@@ -42,7 +42,9 @@ Unter **Einstellungen → Dashboard** startet **Dashboard neu starten** die Zent
 
 ## Dienst
 
-`coding-agent-dashboard.service` und der Nacht-Worker starten aus `~/opt/eva-main/coding-agent`. Vor dem Start prüfen beide Dienste, dass dort `main` aktiv ist. Für einen neuen Release übernimm die geprüften Änderungen im Produktions-Worktree in `main` und starte das Dashboard neu.
+`coding-agent-dashboard.service` und der Nacht-Worker starten aus `~/opt/eva-main/coding-agent` auf `main`. Bei jedem Dashboard-Start lädt `scripts/update-dashboard-main` den aktuellen Stand von `origin/main` und übernimmt ihn per Fast-forward. Ist GitHub nicht erreichbar, enthält der Checkout lokale Änderungen oder divergieren die Branches, startet das Dashboard mit dem vorhandenen Stand. Das Systemprotokoll nennt den Grund.
+
+Installiere die aktualisierte Dienstdatei einmal mit `scripts/enable-user-units.sh` aus `coding-agent`. Danach aktualisieren der Neustart-Button und der folgende Befehl denselben Dienst.
 
 ```sh
 systemctl --user restart coding-agent-dashboard.service

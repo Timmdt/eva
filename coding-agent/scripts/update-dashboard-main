@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+
+update_main() {
+    /bin/sh ./scripts/require-main
+
+    if ! changes=$(/usr/bin/git status --porcelain); then
+        printf '%s\n' 'Dashboard-Update übersprungen. Der lokale Git-Status konnte nicht gelesen werden.' >&2
+        return
+    fi
+    if [ -n "$changes" ]; then
+        printf '%s\n' 'Dashboard-Update übersprungen. Der lokale Checkout enthält ungespeicherte Änderungen.' >&2
+        return
+    fi
+
+    if ! GIT_TERMINAL_PROMPT=0 /usr/bin/timeout --kill-after=2s 15s \
+        /usr/bin/git fetch --quiet --no-tags --no-recurse-submodules origin \
+        '+refs/heads/main:refs/remotes/origin/main'; then
+        printf '%s\n' 'Dashboard startet mit dem lokalen main. origin/main konnte nicht geladen werden.' >&2
+        return
+    fi
+
+    current=$(/usr/bin/git rev-parse --verify HEAD)
+    target=$(/usr/bin/git rev-parse --verify refs/remotes/origin/main)
+    if [ "$current" = "$target" ]; then
+        printf 'Dashboard startet mit aktuellem main (%s).\n' "$current"
+        return
+    fi
+    if ! /usr/bin/git merge-base --is-ancestor "$current" "$target"; then
+        printf '%s\n' 'Dashboard-Update übersprungen. Das lokale main lässt sich nicht per Fast-forward aktualisieren.' >&2
+        return
+    fi
+    if ! /usr/bin/git -c submodule.recurse=false merge --quiet --ff-only --no-autostash "$target"; then
+        printf '%s\n' 'Dashboard startet mit dem lokalen main. Das Update ist fehlgeschlagen.' >&2
+        return
+    fi
+    printf 'Dashboard lädt origin/main (%s).\n' "$target"
+}
+
+update_main
