@@ -132,7 +132,7 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, (PUBLIC / name).read_bytes(), content_type=ASSETS[name])
             return
         if path == "/api/session":
-            self.respond(200, {"authenticated": self.app.authenticated(self.session())})
+            self.respond(200, {"authenticated": self.app.authenticated(self.session()), "instance": self.app.instance_id})
             return
         self.require_auth()
         if path == "/api/state":
@@ -201,6 +201,8 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, {"ok": True})
         elif path == "/api/timer":
             self.respond(200, self.app.set_timer(data.get("enabled")))
+        elif path == "/api/dashboard/restart":
+            self.respond(202, self.app.restart())
         elif path == "/api/schedule":
             self.respond(200, self.app.set_schedule(data))
         elif path == "/api/projects":

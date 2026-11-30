@@ -18,7 +18,7 @@ from dashboard.control import Dashboard
 from dashboard.learning import today
 from dashboard.learning_path import LEVELS, PATH_CURRICULUM, local_date
 from dashboard.learning_sources import python_explanation
-from orchestrator.process import JobCancelled
+from orchestrator.process import Failure, JobCancelled
 from orchestrator.repository import Repository, git
 from orchestrator.settings import LOCAL_REPO, load
 
@@ -88,6 +88,24 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(load(state=self.temp.name).schedule["start"], "21:00")
         self.assertEqual(self.request("/api/logout", {})[0], 200)
         self.assertEqual(self.request(f"/api/jobs/{job}")[0], 401)
+
+    def test_dashboard_restart_requires_session_and_restarts_only_the_dashboard(self):
+        path = "/api/dashboard/restart"
+        with patch("dashboard.control.command") as command:
+            self.assertEqual(self.request(path, {})[0], 401)
+            self.login()
+            self.assertEqual(self.request(path, {}, "https://foreign.invalid")[0], 403)
+            self.assertEqual(self.request(path)[0], 404)
+            command.assert_not_called()
+            status, _, body = self.request(path, {"unit": "coding-agent-worker.service"})
+            self.assertEqual(status, 202)
+            session = json.loads(self.request("/api/session")[2])
+            self.assertTrue(session["authenticated"])
+            self.assertEqual(json.loads(body), {"instance": session["instance"]})
+            command.assert_called_once()
+            self.assertEqual(command.call_args.args[0][-3:], ["--no-block", "restart", "coding-agent-dashboard.service"])
+            command.side_effect = Failure("systemd unavailable")
+            self.assertEqual(self.request(path, {})[0], 409)
 
     def test_chat_persistence_and_worker_lock(self):
         self.login()

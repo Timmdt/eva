@@ -38,6 +38,8 @@ Der Chat verwendet dieselbe EVA-Bridge und Sprachausgabe wie die Voice Debug Pag
 
 Unter **Einstellungen** kannst du den Nachttimer aktivieren, das Fenster samt Zeitzone ändern, ein installiertes Coding-Modell auswählen, Laufzeitlimits setzen und Projekte mit Basisbranch und Prüfungen verwalten. Änderungen werden für die nächsten Workerstarts in `state/dashboard-settings.json` übernommen. Ein aktueller Auftrag verwendet seine beim Start geladene Konfiguration.
 
+Unter **Einstellungen → Dashboard** startet **Dashboard neu starten** die Zentrale neu. Sobald sie wieder erreichbar ist, zeigt der Browser die Anmeldung.
+
 ## Dienst
 
 `coding-agent-dashboard.service` und der Nacht-Worker starten aus `~/opt/eva-main/coding-agent`. Vor dem Start prüfen beide Dienste, dass dort `main` aktiv ist. Für einen neuen Release übernimm die geprüften Änderungen im Produktions-Worktree in `main` und starte das Dashboard neu.

@@ -13,6 +13,7 @@ let jobSignature = "";
 let poll = null;
 let refreshing = false;
 let chatSending = false;
+let restarting = false;
 
 function node(tag, text, className) {
   const item = document.createElement(tag);
@@ -55,6 +56,7 @@ function showLogin() {
 
 async function showDashboard() {
   $("login-view").hidden = true;
+  $("login-restart-status").hidden = true;
   $("app-view").hidden = false;
   $("access-code").value = "";
   switchTab(location.hash === "#ideen" ? "ideas" : "work");
@@ -380,7 +382,7 @@ function applyState(update) {
 }
 
 async function refresh() {
-  if (refreshing || $("app-view").hidden) return;
+  if (refreshing || restarting || $("app-view").hidden) return;
   refreshing = true;
   try {
     const update = await api("/api/state");
@@ -395,6 +397,22 @@ async function refresh() {
   } finally {
     refreshing = false;
   }
+}
+
+async function waitForRestart(instance) {
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 750));
+    try {
+      const response = await fetch("/api/session", {signal: AbortSignal.timeout(2500)});
+      if (!response.ok) continue;
+      const session = await response.json();
+      if (typeof session.instance === "string" && session.instance !== instance) return;
+    } catch {
+      // The service may be offline while systemd starts it again.
+    }
+  }
+  throw new Error("Der Neustart konnte noch nicht bestätigt werden. Lade die Seite in einem Moment neu.");
 }
 
 function refreshChatAvailability() {
@@ -576,6 +594,27 @@ for (const [id, form] of [["instructions", "job-form"], ["chat-input", "chat-for
     }
   });
 }
+
+$("dashboard-restart").addEventListener("click", async event => {
+  const control = event.currentTarget;
+  control.disabled = true;
+  restarting = true;
+  try {
+    const {instance} = await api("/api/dashboard/restart", {});
+    notice("Das Dashboard startet neu …");
+    await waitForRestart(instance);
+    notice("");
+    showLogin();
+    const status = $("login-restart-status");
+    status.textContent = "Das Dashboard ist wieder erreichbar. Melde dich erneut an.";
+    status.hidden = false;
+    $("access-code").focus();
+  } catch (error) { notice(error.message, true); }
+  finally {
+    restarting = false;
+    control.disabled = false;
+  }
+});
 
 $("timer-toggle").addEventListener("change", async event => {
   const toggle = event.target;
