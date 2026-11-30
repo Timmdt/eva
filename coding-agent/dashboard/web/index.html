@@ -8,10 +8,12 @@
   <title>EVA · Zentrale</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/learning.css">
   <script defer src="/app.js"></script>
   <script defer src="/repositories.js"></script>
   <script defer src="/voice.js"></script>
   <script defer src="/ideas.js"></script>
+  <script defer src="/learning.js"></script>
 </head>
 <body>
   <div class="glow" aria-hidden="true"></div>
@@ -38,6 +40,7 @@
         <button type="button" data-tab="work" class="tab active" aria-current="page">Aufträge</button>
         <button type="button" data-tab="repos" class="tab">Repositories</button>
         <button type="button" data-tab="ideas" class="tab">Ideen</button>
+        <button type="button" data-tab="learning" class="tab">Lernen</button>
         <button type="button" data-tab="chat" class="tab">EVA-Chat</button>
         <button type="button" data-tab="settings" class="tab">Einstellungen</button>
       </nav>
@@ -277,6 +280,156 @@
           <h2 id="idea-title">Ideen zum Weiterbauen</h2>
           <div id="ideas-grid" class="ideas-grid"></div>
         </section>
+      </section>
+
+      <section id="tab-learning" hidden>
+        <header class="intro learn-intro">
+          <div><h1>Learning Hub</h1><p>Verstehe den Code, mit dem du arbeitest.</p></div>
+          <div class="learn-level"><strong id="learn-level">Level 1</strong><span id="learn-xp" class="muted">0 XP</span></div>
+        </header>
+        <nav class="segmented learn-nav" aria-label="Lernbereiche">
+          <button type="button" data-learn-tab="overview" aria-current="page" class="active">Übersicht</button>
+          <button type="button" data-learn-tab="practice">Missionen</button>
+          <button type="button" data-learn-tab="skills">Skill Tree</button>
+          <button type="button" data-learn-tab="explorer">GitHub Explorer</button>
+          <button type="button" data-learn-tab="goals">Meine Lernziele</button>
+        </nav>
+
+        <div id="learn-overview" class="learn-view">
+          <div class="learn-grid">
+            <section class="panel learn-daily" aria-labelledby="learn-daily-title">
+              <div><h2 id="learn-daily-title">Daily Challenge</h2><p id="learn-daily-copy" class="muted">Deine nächste Mission.</p></div>
+              <div class="actions">
+                <button id="learn-start-daily" type="button" class="button primary">Tagesmission starten</button>
+                <button id="learn-start-extra" type="button" class="button secondary">Zusätzliche Mission</button>
+                <button id="learn-start-boss" type="button" class="button quiet">Bosskampf</button>
+              </div>
+            </section>
+            <section class="panel" aria-labelledby="learn-quest-title">
+              <h2 id="learn-quest-title">Quests</h2>
+              <div id="learn-quests" class="learn-quests"></div>
+            </section>
+            <section class="panel" aria-labelledby="learn-analytics-title">
+              <h2 id="learn-analytics-title">Lernaktivität</h2>
+              <figure class="learn-chart"><div id="learn-chart"></div><figcaption class="muted">XP der letzten sieben Tage</figcaption></figure>
+            </section>
+            <section class="panel" aria-labelledby="learn-achievements-title">
+              <h2 id="learn-achievements-title">Achievements</h2>
+              <ul class="learn-achievements" id="learn-achievements"></ul>
+            </section>
+            <section class="panel learn-wide" aria-labelledby="learn-history-title">
+              <header class="panel-top"><div><h2 id="learn-history-title">Missionsverlauf</h2><p id="learn-completed" class="muted"></p></div></header>
+              <div id="learn-history" class="learn-list"></div>
+            </section>
+          </div>
+        </div>
+
+        <div id="learn-practice" class="learn-view" hidden>
+          <section class="panel" id="learn-library" aria-labelledby="learn-library-title">
+            <header class="panel-top"><h2 id="learn-library-title">Übungsbibliothek</h2></header>
+            <div class="learn-filters">
+              <label>Sprache<select id="learn-library-language"></select></label>
+              <label>Thema<select id="learn-library-topic"></select></label>
+              <label>Modus<select id="learn-library-mode"></select></label>
+              <label>Schwierigkeit<select id="learn-library-difficulty"></select></label>
+            </div>
+            <div id="learn-library-list" class="learn-list"></div>
+          </section>
+          <div id="learn-workspace" class="learn-workspace" hidden>
+            <section class="panel learn-canvas" aria-labelledby="learn-mission-title">
+              <header class="panel-top">
+                <div><h2 id="learn-mission-title" tabindex="-1"></h2><p class="muted" id="learn-mission-meta"></p></div>
+                <button id="learn-close-mission" type="button" class="button quiet">Bibliothek</button>
+              </header>
+              <p id="learn-mission-prompt" class="learn-prompt"></p>
+              <a id="learn-mission-source" class="commit-link" target="_blank" rel="noreferrer" hidden>Quelle auf GitHub</a>
+              <pre id="learn-sample" class="learn-sample" hidden></pre>
+              <form id="learn-answer-form" class="form">
+                <div id="learn-code-field">
+                  <label id="learn-language-switch">Editor-Sprache<select id="learn-mission-language"></select></label>
+                  <label for="learn-code" class="sr-only">Code-Lösung</label>
+                  <div class="learn-code-box">
+                    <pre id="learn-lines" class="learn-lines" aria-hidden="true">1</pre>
+                    <div class="learn-code-inner">
+                      <pre id="learn-highlight" class="learn-highlight" aria-hidden="true"></pre>
+                      <textarea id="learn-code" class="learn-code" rows="13" maxlength="12000" autocapitalize="off" autocomplete="off" spellcheck="false" wrap="off"></textarea>
+                    </div>
+                  </div>
+                </div>
+                <label id="learn-writing-field" for="learn-writing">Antwort<textarea id="learn-writing" rows="6" maxlength="12000"></textarea></label>
+                <label id="learn-rationale-field" for="learn-rationale" hidden>Warum ist deine Lösung klarer?<textarea id="learn-rationale" rows="2" maxlength="1200"></textarea></label>
+                <button id="learn-submit" type="submit" class="button primary">Antwort prüfen</button>
+              </form>
+              <section id="learn-result" class="learn-result" aria-labelledby="learn-result-title" hidden>
+                <h3 id="learn-result-title"></h3>
+                <ul id="learn-result-feedback"></ul>
+                <details id="learn-output-wrapper" hidden><summary>Testausgabe</summary><pre id="learn-output"></pre></details>
+              </section>
+            </section>
+            <aside class="panel" aria-labelledby="learn-mentor-title">
+              <h2 id="learn-mentor-title">EVA Mentor</h2>
+              <div class="actions learn-hints" aria-label="Hinweise">
+                <button type="button" class="button quiet" data-learn-hint="1">Hinweis 1</button>
+                <button type="button" class="button quiet" data-learn-hint="2">Hinweis 2</button>
+                <button type="button" class="button quiet" data-learn-hint="3">Hinweis 3</button>
+              </div>
+              <ul id="learn-mentor-feedback" class="learn-mentor-feedback" role="status"></ul>
+              <form id="learn-mentor-form" class="form">
+                <label for="learn-question">Frage zur Mission<textarea id="learn-question" rows="3" maxlength="1000" required></textarea></label>
+                <button class="button secondary" type="submit">Mentor fragen</button>
+              </form>
+            </aside>
+          </div>
+        </div>
+
+        <div id="learn-skills" class="learn-view" hidden><div class="learn-grid" id="learn-skill-grid"></div></div>
+
+        <div id="learn-explorer" class="learn-view" hidden>
+          <div class="learn-workspace">
+            <section class="panel" aria-labelledby="learn-repos-title">
+              <header class="panel-top">
+                <div><h2 id="learn-repos-title">Repositories</h2><p class="muted" id="learn-repos-status"></p></div>
+                <button id="learn-sync" class="button secondary" type="button">Synchronisieren</button>
+              </header>
+              <label for="learn-repo-search" class="sr-only">Repository suchen</label>
+              <input id="learn-repo-search" type="search" placeholder="Repository suchen">
+              <div id="learn-repo-list" class="learn-list learn-repos"></div>
+            </section>
+            <section class="panel" aria-labelledby="learn-repo-title">
+              <header class="panel-top">
+                <div><h2 id="learn-repo-title">Repository auswählen</h2><p id="learn-repo-description" class="muted"></p></div>
+                <button id="learn-toggle-repo" type="button" class="button secondary" hidden></button>
+              </header>
+              <p id="learn-repo-details" class="muted"></p>
+              <div id="learn-repo-progress"></div>
+              <details id="learn-repo-architecture" hidden><summary>Projektstruktur und Komponenten</summary><div id="learn-repo-components"></div></details>
+              <div class="learn-filters" id="learn-explorer-filters" hidden>
+                <label>Sprache<select id="learn-explorer-language"></select></label>
+                <label>Thema<select id="learn-explorer-topic"></select></label>
+                <label>Modus<select id="learn-explorer-mode"></select></label>
+                <label>Schwierigkeit<select id="learn-explorer-difficulty"></select></label>
+              </div>
+              <div class="learn-list" id="learn-repo-missions"></div>
+            </section>
+          </div>
+        </div>
+
+        <div id="learn-goals" class="learn-view" hidden>
+          <section class="panel learn-goals-panel" aria-labelledby="learn-goals-title">
+            <h2 id="learn-goals-title">Meine Lernziele</h2>
+            <form id="learn-goals-form" class="form">
+              <fieldset><legend>Sprachen gewichten</legend><div id="learn-weights" class="learn-filters"></div><p id="learn-weight-total" class="muted" role="status"></p></fieldset>
+              <div class="field-pair">
+                <label>Tagesdauer<select id="learn-goal-duration"><option value="5">5 Minuten</option><option value="10">10 Minuten</option><option value="15">15 Minuten</option><option value="30">30 Minuten</option></select></label>
+                <label>Schwierigkeit<select id="learn-goal-difficulty"></select></label>
+              </div>
+              <label>Lernpfad<select id="learn-goal-repo"></select></label>
+              <fieldset><legend>Bevorzugte Themen</legend><div id="learn-goal-topics" class="learn-choices"></div></fieldset>
+              <fieldset><legend>Bevorzugte Lernmodi</legend><div id="learn-goal-modes" class="learn-choices"></div></fieldset>
+              <button type="submit" class="button primary">Lernziele speichern</button>
+            </form>
+          </section>
+        </div>
       </section>
 
       <section id="tab-chat" hidden>

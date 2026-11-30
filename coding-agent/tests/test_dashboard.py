@@ -1,3 +1,4 @@
+import base64
 from http.client import HTTPConnection
 from io import BytesIO
 import json
@@ -13,6 +14,7 @@ from zipfile import ZipFile
 
 from dashboard.__main__ import Handler, Server
 from dashboard.control import Dashboard
+from dashboard.learning_sources import python_explanation
 from orchestrator.process import JobCancelled
 from orchestrator.repository import Repository, git
 from orchestrator.settings import LOCAL_REPO, load
@@ -263,3 +265,119 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(saved.model["digest"], "a" * 64)
         self.assertEqual(saved.model["port"], self.settings.model["port"])
         self.assertEqual(saved.worker["attempt_seconds"], 45 * 60)
+
+    def test_learning_uses_dashboard_auth_and_records_each_success_once(self):
+        self.assertEqual(self.request("/api/learning")[0], 401)
+        self.login()
+        self.assertEqual(self.request("/api/learning/missions", {"kind": "daily"}, "https://foreign.invalid")[0], 403)
+        overview = json.loads(self.request("/api/learning")[2])
+        self.assertEqual(set(overview["languages"]), {"python", "javascript", "php", "java"})
+        self.assertEqual(self.request("/api/learning/goals", {**overview["goals"], "weights": {"python": 99}})[0], 400)
+        goals = {**overview["goals"], "weights": {"python": 100, "javascript": 0, "php": 0, "java": 0},
+                 "duration": 5, "modes": ["fix"]}
+        self.assertEqual(self.request("/api/learning/goals", goals)[0], 200)
+        start = "/api/learning/missions"
+        daily = json.loads(self.request(start, {"kind": "daily"})[2])["id"]
+        self.assertEqual(json.loads(self.request(start, {"kind": "daily"})[2])["id"], daily)
+        key = "local:python:increment:fix"
+        mission = json.loads(self.request(start, {"kind": "extra", "key": key})[2])["id"]
+        lesson = json.loads(self.request(f"{start}/{mission}")[2])
+        self.assertNotIn("cases", lesson)
+        self.assertNotIn("rubric", lesson)
+        self.assertIn("return value - 1", lesson["starter"])
+        fail = {"passed": False, "total": 3, "passed_tests": 0, "feedback": "Prüfe den Ausdruck.", "output": ""}
+        good = {"passed": True, "total": 3, "passed_tests": 3, "feedback": "Alle Tests bestanden.", "output": ""}
+        submit = "/api/learning/submit"
+        answer = {"id": mission, "answer": "def solve(value):\n    return value + 1"}
+        with patch.object(self.app.learning.runner, "check", side_effect=[fail, good]) as check:
+            wrong = json.loads(self.request(submit, answer)[2])
+            correct = json.loads(self.request(submit, answer)[2])
+            repeat = json.loads(self.request(submit, answer)[2])
+            self.assertEqual(check.call_count, 2)
+        self.assertEqual((wrong["earned"], correct["earned"], repeat["earned"]), (0, 15, 0))
+        read = json.loads(self.request(f"{start}/{mission}")[2])
+        self.assertEqual(read["result"]["feedback"], ["Alle Tests bestanden."])
+        again = json.loads(self.request(start, {"kind": "extra", "key": key})[2])["id"]
+        with patch.object(self.app.learning.runner, "check", return_value=good):
+            retake = json.loads(self.request(submit, {**answer, "id": again})[2])
+        self.assertTrue(retake["passed"])
+        self.assertEqual(retake["earned"], 0)
+        reloaded = Dashboard(self.settings, self.origin, eva_events=self.eva_events).learning.state()
+        self.assertEqual(reloaded["progress"]["xp"], 15)
+        self.assertEqual(reloaded["progress"]["week"], 1)
+        self.assertEqual(reloaded["skills"][0]["passed"], 1)
+
+    def test_learning_mentor_bounds_feedback_and_never_sends_to_external_service(self):
+        self.login()
+        key = "local:python:increment:explain"
+        mission = json.loads(self.request("/api/learning/missions", {"key": key})[2])["id"]
+        answer = {"id": mission, "answer": "Die Funktion nimmt eine Zahl entgegen und erhöht sie um eins."}
+        with patch("dashboard.learning.ollama_request", return_value={"message": {"content": json.dumps({
+            "score": 90, "feedback": ["Richtig. Gut. Klar. Konkret. Weiter. Zu viel."],
+        })}}) as mentor:
+            scored = json.loads(self.request("/api/learning/submit", answer)[2])
+        self.assertTrue(scored["passed"])
+        self.assertEqual(len(scored["feedback"]), 5)
+        self.assertEqual(mentor.call_args.args, (self.settings.model["port"], "/api/chat"))
+        question = json.loads(self.request("/api/learning/mentor", {"id": mission, "level": 2})[2])
+        self.assertEqual(len(question["feedback"]), 1)
+
+    def test_learning_repository_requires_private_authorization_and_pins_commit(self):
+        self.login()
+        repo = "owner/private"
+        api = "/api/learning/repositories"
+        directory = [{"name": "Owner/Private", "private": True, "description": "Privates Projekt", "base": "main"}]
+        root = "/repos/" + repo
+        head, tree, blob = ("a" * 40, "b" * 40, "c" * 40)
+        visited = []
+
+        def github(path, *, token=None):
+            visited.append((path, token))
+            if path == root:
+                return {"private": True, "default_branch": "main", "pushed_at": "2026-01-01T00:00:00Z"}
+            if path == root + "/commits/main":
+                return {"sha": head, "commit": {"tree": {"sha": tree}}}
+            if path == root + f"/git/trees/{tree}?recursive=1":
+                return {"tree": [{"path": name, "type": "blob", "size": 80, "sha": blob, "mode": "100644"}
+                                 for name in ("core/math.py", "service/api.py", "config/passwords.py")]}
+            if path == root + f"/git/blobs/{blob}":
+                return {"encoding": "base64", "content": base64.b64encode(b"def add(left, right):\n    return left + right").decode()}
+            self.fail(f"Unexpected GitHub request {path}")
+
+        with (
+            patch.object(self.app.repositories, "token", return_value="test-read-token") as token,
+            patch.object(self.app.repositories, "listing", return_value={
+                "read_connected": True, "warning": "", "source": "live", "repositories": directory,
+            }),
+            patch.object(self.app.repositories, "github", side_effect=github),
+            patch.object(self.app.learning.sources, "start"),
+        ):
+            self.assertEqual(self.request(api, {"repo": repo, "enabled": True})[0], 400)
+            self.assertEqual(self.request(api, {"repo": repo, "enabled": True, "authorize_private": True})[0], 200)
+            with self.app.queue.connect() as db:
+                row = db.execute("SELECT * FROM learning_sources WHERE repo=?", (repo,)).fetchone()
+                snapshot = self.app.learning.sources.scan(row, "test-read-token")
+                db.execute("UPDATE learning_sources SET snapshot=? WHERE repo=?", (json.dumps(snapshot), repo))
+            self.assertIn("core/math.py", snapshot["paths"])
+            self.assertNotIn("config/passwords.py", snapshot["paths"])
+            hub = json.loads(self.request(api)[2])
+            exercise = next(item for item in hub["missions"] if item["mode"] == "fix")
+            self.assertEqual(exercise["source"]["commit"], head)
+            self.assertNotIn("starter", exercise)
+            self.assertNotIn("test-read-token", json.dumps(hub))
+            mission = json.loads(self.request("/api/learning/missions", {"key": exercise["key"]})[2])["id"]
+            local = json.loads(self.request(f"/api/learning/missions/{mission}")[2])
+            self.assertNotIn("left", local["starter"])
+            token.return_value = "replacement-token"
+            self.assertEqual(self.request(f"/api/learning/missions/{mission}")[0], 409)
+            self.assertEqual(json.loads(self.request(api)[2])["missions"], [])
+        self.assertIsNone(visited[0][1])
+        self.assertTrue(all(entry[1] == "test-read-token" for entry in visited[1:]))
+
+    def test_learning_source_explanation_replaces_free_text_and_source_identifiers(self):
+        code = 'def private_function(customer):\n    greeting = "Internal customer note"\n    return greeting if customer else ""\n'
+        exercise = python_explanation("owner/project", "a" * 40, "core/math.py", code)
+        self.assertEqual(exercise["mode"], "explain")
+        for value in ("private_function", "customer", "greeting", "Internal customer note"):
+            self.assertNotIn(value, exercise["starter"])
+        self.assertIn("return", exercise["starter"])
